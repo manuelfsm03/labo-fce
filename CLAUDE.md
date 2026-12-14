@@ -21,5 +21,7 @@ Clases del Laboratorio de Métodos Cuantitativos (FCE-UBA). Cada clase va en su 
 
 ## Cómo mentir con datos
 
+- **Hay versión en inglés** (`index-en.qmd`, publicada en `/mentir-con-datos/en/`), con botón ES/EN. Todo cambio de contenido se hace en los dos `.qmd`; los textos de los interactivos van con `tr('castellano', 'English')` (`assets/i18n.js`) y los números siguen el idioma (`labo.coma`, `L.num`).
+
 - El orden es **datos → cálculos/estadística → gráficos**: el camino de un número, desde que nace hasta el titular.
 - El ejemplo de la deserción escolar de Zach Star (de 5% a 10%: ¿subió 5% o 100%?) va sí o sí.

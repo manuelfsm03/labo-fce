@@ -6,13 +6,13 @@ Labo.registrar('pictogramas', function (raiz, p) {
   var lienzo = L.el('div', { 'class': 'demo-lienzo' });
   var lectura = L.el('div', { 'class': 'demo-lectura' });
   raiz.appendChild(controles); raiz.appendChild(lienzo); raiz.appendChild(lectura);
-  var ctl = L.rango(controles, { rotulo: 'El dato creció', min: 1, max: 3, paso: 0.01, valor: k, formato: function (v) { return '×' + L.num(v, 2); }, alCambiar: function (v) { k = v; dibujar(); } });
-  L.boton(controles, (p.boton || 'Dato real') + ' (×' + L.num(p.k, 2) + ')', function () { ctl.fijar(p.k); }, 'sec');
+  var ctl = L.rango(controles, { rotulo: tr('El dato creció', 'The data grew'), min: 1, max: 3, paso: 0.01, valor: k, formato: function (v) { return '×' + L.num(v, 2); }, alCambiar: function (v) { k = v; dibujar(); } });
+  L.boton(controles, (p.boton || tr('Dato real', 'Real figure')) + ' (×' + L.num(p.k, 2) + ')', function () { ctl.fijar(p.k); }, 'sec');
   var vBarra = L.el('span', { 'class': 'v grande' }), vIcono = L.el('span', { 'class': 'v grande' }), vPila = L.el('span', { 'class': 'v grande' });
   lectura.appendChild(L.el('div', { 'class': 'kpis' }, [
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Barra: el ojo lee' }), vBarra]),
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Alfajor agrandado: el ojo lee' }), vIcono]),
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Alfajores apilados: el ojo lee' }), vPila])
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Barra: el ojo lee', 'Bar: the eye reads') }), vBarra]),
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Alfajor agrandado: el ojo lee', 'Enlarged alfajor: the eye reads') }), vIcono]),
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Alfajores apilados: el ojo lee', 'Stacked alfajores: the eye reads') }), vPila])
   ]));
 
   // Alfajor en una caja de 40×28: el dibujo ocupa de y = 3 a y = 26 (23 de alto)
@@ -37,15 +37,15 @@ Labo.registrar('pictogramas', function (raiz, p) {
     var s1 = Math.min(1.3, col * 0.58 / 120);   // el alfajor agrandado ×3 tiene que entrar en su panel
     var base = ALTO * s1, altoPanel = base * 3 + 70;
     var svg = d3.create('svg').attr('viewBox', '0 0 ' + w + ' ' + altoPanel * (apilar ? 3 : 1)).attr('width', w).attr('role', 'img')
-      .attr('aria-label', 'Tres formas de dibujar un crecimiento de ×' + L.num(k, 2) + ': barras, un alfajor agrandado y alfajores apilados');
-    ['Barras', 'Agrandado', 'Apilados'].forEach(function (t, i) {
+      .attr('aria-label', tr('Tres formas de dibujar un crecimiento de ×', 'Three ways to draw a growth of ×') + L.num(k, 2) + tr(': barras, un alfajor agrandado y alfajores apilados', ': bars, an enlarged alfajor and stacked alfajores'));
+    [tr('Barras', 'Bars'), tr('Agrandado', 'Enlarged'), tr('Apilados', 'Stacked')].forEach(function (t, i) {
       var x0 = apilar ? 10 : i * col + 10, y0 = apilar ? i * altoPanel : 0, piso = y0 + altoPanel - 34;
       var xa = x0 + col * 0.17, xb = x0 + col * 0.36;
       var cb = i === 1 ? xb + 20 * s1 * k : xb + 20 * s1;
       svg.append('text').attr('x', x0).attr('y', y0 + 16).attr('font-weight', 600).attr('font-size', 13.5).attr('fill', C.tinta).text(t);
       svg.append('line').attr('x1', x0).attr('x2', x0 + col - 24).attr('y1', piso).attr('y2', piso).attr('stroke', C.eje);
-      svg.append('text').attr('x', xa).attr('y', piso + 18).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', C.tinta2).text('antes');
-      svg.append('text').attr('x', cb).attr('y', piso + 18).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', C.tinta2).text('después');
+      svg.append('text').attr('x', xa).attr('y', piso + 18).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', C.tinta2).text(tr('antes', 'before'));
+      svg.append('text').attr('x', cb).attr('y', piso + 18).attr('text-anchor', 'middle').attr('font-size', 12).attr('fill', C.tinta2).text(tr('después', 'after'));
       var g = svg.append('g');
       if (i === 0) {
         var bw = Math.min(26, col * 0.16);

@@ -19,19 +19,19 @@ Labo.registrar('eje-y', function (raiz, p) {
   var vGrafico = L.el('span', { 'class': 'v' }), vDatos = L.el('span', { 'class': 'v' }), vLie = L.el('span', { 'class': 'v grande' });
   lectura.appendChild(L.el('div', { 'class': 'lectura-chip' }, [chip]));
   lectura.appendChild(L.el('div', { 'class': 'kpis' }, [
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'En el dibujo' }), vGrafico]),
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'En los datos' }), vDatos]),
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('En el dibujo', 'In the drawing') }), vGrafico]),
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('En los datos', 'In the data') }), vDatos]),
     L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Lie factor' }), vLie])
   ]));
 
   var y0 = p.y0 != null ? p.y0 : 0;
   var tope = Math.floor((minimo - 0.05) * 20 + 1e-9) / 20;
   var ctl = L.rango(controles, {
-    rotulo: 'El eje Y arranca en', min: 0, max: tope, paso: 0.05, valor: y0,
+    rotulo: tr('El eje Y arranca en', 'The Y axis starts at'), min: 0, max: tope, paso: 0.05, valor: y0,
     formato: function (v) { return f(v, 2); },
     alCambiar: function (v) { y0 = v; redibujar(); }
   });
-  L.boton(controles, 'Llevar a cero', function () { ctl.fijar(0); }, 'sec');
+  L.boton(controles, tr('Llevar a cero', 'Take it to zero'), function () { ctl.fijar(0); }, 'sec');
 
   var ancho = 640;
   function dibujar(w) {
@@ -60,13 +60,13 @@ Labo.registrar('eje-y', function (raiz, p) {
   function redibujar() {
     dibujar(ancho);
     var veces = (A - y0) / (B - y0), lie = B / (B - y0);
-    vGrafico.textContent = a + ' se ve ×' + L.num(veces, 1) + ' más alta que ' + b;
-    vDatos.textContent = f(A) + ' contra ' + f(B) + ': ×' + L.num(A / B, 2);
+    vGrafico.textContent = a + tr(' se ve ×', ' looks ×') + L.num(veces, 1) + tr(' más alta que ', ' taller than ') + b;
+    vDatos.textContent = f(A) + tr(' contra ', ' versus ') + f(B) + ': ×' + L.num(A / B, 2);
     vLie.textContent = L.num(lie, lie < 10 ? 1 : 0);
-    if (y0 > 0) { L.estado(chip, 'trampa', 'Trampa: el eje arranca en ' + f(y0, 2)); }
-    else { L.estado(chip, 'honesto', 'Honesto: las barras arrancan en cero'); }
+    if (y0 > 0) { L.estado(chip, 'trampa', tr('Trampa: el eje arranca en ', 'Trick: the axis starts at ') + f(y0, 2)); }
+    else { L.estado(chip, 'honesto', tr('Honesto: las barras arrancan en cero', 'Honest: the bars start at zero')); }
     raiz.setAttribute('data-lie', lie.toFixed(3));
   }
   L.responsivo(lienzo, function (w) { ancho = w; redibujar(); });
-  L.tabla(raiz, datos, [{ titulo: p.columna || 'Categoría', valor: 'nombre' }, { titulo: p.eje, valor: function (d) { return f(d.valor); }, num: true }]);
+  L.tabla(raiz, datos, [{ titulo: p.columna || tr('Categoría', 'Category'), valor: 'nombre' }, { titulo: p.eje, valor: function (d) { return f(d.valor); }, num: true }]);
 });

@@ -23,8 +23,8 @@ window.Labo = (function () {
     if (x == null || isNaN(x)) { return '–'; }
     var d = dec == null ? 1 : dec;
     var s = Math.abs(x).toFixed(d).split('.');
-    s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return (x < 0 ? '−' : '') + s.join(',');
+    s[0] = laboMiles(s[0]);
+    return (x < 0 ? '−' : '') + s.join(window.LABO_EN ? '.' : ',');
   }
   function pct(x, dec) { return num(x, dec) + '%'; }
 
@@ -75,7 +75,7 @@ window.Labo = (function () {
 
   // "Ver los datos": la vista de tabla de cada gráfico
   function tabla(parent, filas, columnas, titulo) {
-    var d = el('details', { 'class': 'ver-datos' }, [el('summary', { text: titulo || 'Ver los datos' })]);
+    var d = el('details', { 'class': 'ver-datos' }, [el('summary', { text: titulo || tr('Ver los datos', 'See the data') })]);
     var t = el('table');
     var thead = el('thead', null, [el('tr', null, columnas.map(function (c) { return el('th', { text: c.titulo, 'class': c.num ? 'num' : null }); }))]);
     var tbody = el('tbody');
@@ -159,9 +159,9 @@ window.Labo = (function () {
     // Columnas que son números con formato argentino ("4,7 ★", "17%", "1.390") pasan a número con punto decimal
     function numero(v) {
       if (typeof v === 'number') { return { n: v, u: '' }; }
-      var m = /^([−-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(%|★)?$/.exec(String(v == null ? '' : v).trim());
+      var m = (window.LABO_EN ? /^([−-]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(%|★)?$/ : /^([−-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(%|★)?$/).exec(String(v == null ? '' : v).trim());
       if (!m) { return null; }
-      var n = parseFloat(m[2].replace(/\./g, '') + (m[3] ? '.' + m[3] : ''));
+      var n = parseFloat(m[2].replace(/[.,]/g, '') + (m[3] ? '.' + m[3] : ''));
       return { n: m[1] ? -n : n, u: m[4] || '' };
     }
     cols = cols.slice();
@@ -170,7 +170,7 @@ window.Labo = (function () {
       if (vals.length && vals.every(function (x) { return x; })) {
         var u = vals[0].u;
         filas.forEach(function (f, i) { f[j] = vals[i].n; });
-        var suf = u === '★' ? 'estrellas' : '%';
+        var suf = u === '★' ? tr('estrellas', 'stars') : '%';
         if (u && cols[j].indexOf(suf) < 0) { cols[j] += ' (' + suf + ')'; }
       }
     });
@@ -240,7 +240,7 @@ window.Labo = (function () {
     };
     img.onerror = avisar;
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    function avisar() { window.alert('Este navegador no pudo armar el PNG. Probá con Chrome o Firefox, o sacale una captura.'); }
+    function avisar() { window.alert(tr('Este navegador no pudo armar el PNG. Probá con Chrome o Firefox, o sacale una captura.', 'This browser couldn\'t build the PNG. Try Chrome or Firefox, or take a screenshot.')); }
   }
 
   // ---------- Animación de entrada (como en El Atlas: barras que crecen, líneas que se dibujan) ----------
@@ -303,27 +303,27 @@ window.Labo = (function () {
     nodo.parentNode.insertBefore(fig, nodo);
     fig.appendChild(cabeza);
     fig.appendChild(nodo);
-    var fuente = el('div', { 'class': 'fig-fuente' }, [el('b', { text: 'Fuente: ' }), f.fuente || '']);
+    var fuente = el('div', { 'class': 'fig-fuente' }, [el('b', { text: tr('Fuente: ', 'Source: ') }), f.fuente || '']);
     if (f.nota) { fuente.appendChild(document.createTextNode(' ' + f.nota)); }
-    fig.appendChild(el('figcaption', { 'class': 'fig-pie' }, [fuente, el('div', { 'class': 'fig-firma' }, [el('span', { 'class': 'f1', text: 'El Labo' }), el('span', { 'class': 'f2', text: 'Métodos Cuantitativos · FCE-UBA' })])]));
+    fig.appendChild(el('figcaption', { 'class': 'fig-pie' }, [fuente, el('div', { 'class': 'fig-firma' }, [el('span', { 'class': 'f1', text: 'El Labo' }), el('span', { 'class': 'f2', text: tr('Métodos Cuantitativos · FCE-UBA', 'Quantitative Methods · FCE-UBA') })])]));
     var barra = el('div', { 'class': 'fig-barra' });
     var descargas = el('div', { 'class': 'fig-descargas' });
     var archivo = 'grafico-' + nombre;
-    var bCsv = el('button', { type: 'button', text: 'Descargar datos (CSV)' });
+    var bCsv = el('button', { type: 'button', text: tr('Descargar datos (CSV)', 'Download data (CSV)') });
     bCsv.addEventListener('click', function () {
       var txt = aCSV(nodo, payload);
       if (txt) { bajar(new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' }), archivo + '.csv'); }
     });
-    var bPng = el('button', { type: 'button', text: 'Descargar PNG' });
+    var bPng = el('button', { type: 'button', text: tr('Descargar PNG', 'Download PNG') });
     bPng.addEventListener('click', function () { aPNG(fig, archivo); });
     descargas.appendChild(bCsv); descargas.appendChild(bPng);
-    var nav = el('nav', { 'class': 'fig-nav', 'aria-label': 'Navegar entre gráficos' });
-    var ant = el('button', { type: 'button', 'aria-label': 'Gráfico anterior', text: '←' });
+    var nav = el('nav', { 'class': 'fig-nav', 'aria-label': tr('Navegar entre gráficos', 'Browse charts') });
+    var ant = el('button', { type: 'button', 'aria-label': tr('Gráfico anterior', 'Previous chart'), text: '←' });
     var cuenta = el('span', { 'class': 'fig-cuenta' });
-    var sig = el('button', { type: 'button', 'aria-label': 'Gráfico siguiente', text: '→' });
+    var sig = el('button', { type: 'button', 'aria-label': tr('Gráfico siguiente', 'Next chart'), text: '→' });
     nav.appendChild(ant); nav.appendChild(cuenta); nav.appendChild(sig);
     barra.appendChild(descargas); barra.appendChild(nav);
-    barra.appendChild(el('a', { 'class': 'fig-todos', href: '#todos-los-graficos', text: 'Ver todos los gráficos →' }));
+    barra.appendChild(el('a', { 'class': 'fig-todos', href: '#todos-los-graficos', text: tr('Ver todos los gráficos →', 'See all the charts →') }));
     fig.appendChild(barra);
     fig._ui = { kicker: kicker, cuenta: cuenta, ant: ant, sig: sig, csv: bCsv, titulo: f.titulo, tema: f.tema };
     fig._csvPosible = function () { return !!(nodo._csv || (Array.isArray(payload.datos) && payload.datos.length && typeof payload.datos[0] === 'object')); };
@@ -336,8 +336,8 @@ window.Labo = (function () {
       var n = i + 1, u = fig._ui;
       fig.id = fig.id || ('grafico-' + n);
       fig.setAttribute('data-n', n);
-      u.kicker.querySelector('.fig-n').textContent = 'Gráfico ' + n;
-      u.cuenta.textContent = 'Gráfico ' + n + ' / ' + lista.length;
+      u.kicker.querySelector('.fig-n').textContent = tr('Gráfico ', 'Chart ') + n;
+      u.cuenta.textContent = tr('Gráfico ', 'Chart ') + n + ' / ' + lista.length;
       u.ant.disabled = i === 0; u.sig.disabled = i === lista.length - 1;
       u.ant.onclick = function () { lista[i - 1].scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       u.sig.onclick = function () { lista[i + 1].scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -352,11 +352,11 @@ window.Labo = (function () {
       var fn = registro[nombre];
       var payload = {};
       var s = nodo.querySelector('script[type="application/json"]');
-      if (s) { try { payload = JSON.parse(s.textContent); } catch (e) { console.error('Datos inválidos en', nombre, e); } }
+      if (s) { try { payload = JSON.parse(s.textContent); } catch (e) { console.error(tr('Datos inválidos en', 'Invalid data in'), nombre, e); } }
       if (!fn) { console.warn('Demo sin registrar:', nombre); return; }
       if (payload.figura) { figura(nodo, payload, nombre); }
       try { fn(nodo, payload); nodo.setAttribute('data-montado', '1'); }
-      catch (e) { console.error('Falló el demo', nombre, e); nodo.appendChild(el('p', { 'class': 'demo-error', text: 'Este interactivo no pudo cargarse.' })); }
+      catch (e) { console.error(tr('Falló el demo', 'The demo failed'), nombre, e); nodo.appendChild(el('p', { 'class': 'demo-error', text: tr('Este interactivo no pudo cargarse.', 'This interactive couldn\'t load.') })); }
     });
     numerar();
     document.dispatchEvent(new Event('labo:montado'));

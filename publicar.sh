@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publica la clase en GitHub Pages desde este mismo repo: la rama gh-pages tiene solo las páginas ya armadas.
-# Queda en https://manuelfsm03.github.io/labo-fce/mentir-con-datos/
+# Queda en https://manuelfsm03.github.io/labo-fce/mentir-con-datos/ (y en inglés, en …/mentir-con-datos/en/)
 # Uso: ./publicar.sh   (después de renderizar; PIE="..." agrega un párrafo al mensaje del commit)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,6 +16,9 @@ fi
 mkdir -p "$dir/mentir-con-datos"
 cp mentir-con-datos/mentir-con-datos.html "$dir/mentir-con-datos/index.html"
 cp mentir-con-datos/tarjeta.jpg "$dir/mentir-con-datos/tarjeta.jpg"
+# Versión en inglés, en /mentir-con-datos/en/ (el botón ES/EN de la página lleva de una a la otra)
+mkdir -p "$dir/mentir-con-datos/en"
+cp mentir-con-datos/mentir-con-datos-en.html "$dir/mentir-con-datos/en/index.html"
 touch "$dir/.nojekyll"
 # La raíz lleva a la clase (cuando haya más clases, acá va la lista)
 cat > "$dir/index.html" <<'HTML'
@@ -28,7 +31,7 @@ cat > "$dir/index.html" <<'HTML'
 <link rel="canonical" href="https://manuelfsm03.github.io/labo-fce/mentir-con-datos/">
 </head>
 <body>
-<p><a href="mentir-con-datos/">Cómo mentir con datos (y cómo darte cuenta)</a></p>
+<p><a href="mentir-con-datos/">Cómo mentir con datos (y cómo darte cuenta)</a> · <a href="mentir-con-datos/en/">How to lie with data (in English)</a></p>
 </body>
 </html>
 HTML

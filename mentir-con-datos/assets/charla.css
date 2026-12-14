@@ -607,3 +607,18 @@ body.charla .modo-toggle { bottom: 8px; right: 14px; z-index: 1045; font-size: .
 
 /* En pantallas angostas las decoraciones de las franjas tapan el texto */
 @media (max-width: 760px) { .acto-deco { display: none; } .acto-banda { padding: 2.6rem 0 2.4rem; } }
+
+/* ---------- Selector de idioma ES / EN (idioma.js) ---------- */
+.idioma-toggle {
+  position: fixed; top: 14px; right: 16px; z-index: 1050;
+  display: inline-flex; border: 2px solid var(--tinta); border-radius: 999px; overflow: hidden;
+  background: var(--tarjeta); box-shadow: 3px 3px 0 var(--tinta);
+  font: 700 .78rem var(--sans); letter-spacing: .06em;
+}
+.idioma-toggle > * { padding: .38em .85em; color: var(--tinta); text-decoration: none; line-height: 1.2; }
+.idioma-toggle > * + * { border-left: 2px solid var(--tinta); }
+.idioma-toggle [aria-current] { background: var(--bosque); color: var(--papel-claro); }
+.idioma-toggle a:hover { background: var(--celeste, #9CCFE6); }
+.idioma-toggle a:focus-visible { outline: 3px solid var(--chocolate); outline-offset: -3px; }
+body.charla .idioma-toggle { top: 10px; right: 14px; z-index: 1045; box-shadow: 2px 2px 0 var(--tinta); font-size: .7rem; }
+@media print { .idioma-toggle { display: none !important; } }

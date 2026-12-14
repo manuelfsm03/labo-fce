@@ -24,7 +24,7 @@
   // ---------- Portada ----------
   var titulo = document.querySelector('#title-block-header .quarto-title');
   if (titulo) {
-    var tag = el('div', { 'class': 'hero-tag', html: ASTERISCO + '<span>Laboratorio de Métodos Cuantitativos · FCE-UBA</span>' });
+    var tag = el('div', { 'class': 'hero-tag', html: ASTERISCO + tr('<span>Laboratorio de Métodos Cuantitativos · FCE-UBA</span>', '<span>Quantitative Methods Laboratory · FCE-UBA</span>') });
     titulo.insertBefore(tag, titulo.firstChild);
     var formas = el('div', { 'class': 'hero-formas', 'aria-hidden': 'true' }, ['f-circulo', 'f-cuadrado', 'f-cuadradito', 'f-arco'].map(function (c) { return el('span', { 'class': c }); }));
     document.getElementById('title-block-header').appendChild(formas);
@@ -33,7 +33,7 @@
     if (foto) {
       document.getElementById('title-block-header').appendChild(foto);
       // Easter egg: Moreno está escondido detrás del círculo verde. Pasando el mouse (o tocándolo) el círculo se corre.
-      var tapa = el('button', { type: 'button', 'class': 'hero-tapa', 'aria-label': 'Un círculo verde. ¿Qué habrá atrás?' });
+      var tapa = el('button', { type: 'button', 'class': 'hero-tapa', 'aria-label': tr('Un círculo verde. ¿Qué habrá atrás?', 'A green circle. What could be behind it?') });
       tapa.addEventListener('click', function () { foto.classList.toggle('destapado'); });
       foto.appendChild(tapa);
     }
@@ -62,7 +62,7 @@
     var resto = m ? m[2] : t.textContent;
     h2.setAttribute('data-titulo', resto.trim());
     var frag = document.createDocumentFragment();
-    if (m) { h2.setAttribute('data-modulo', m[1]); frag.appendChild(el('span', { 'class': 'h2-num', text: 'Módulo ' + m[1] })); }
+    if (m) { h2.setAttribute('data-modulo', m[1]); frag.appendChild(el('span', { 'class': 'h2-num', text: tr('Módulo ', 'Module ') + m[1] })); }
     resto.trim().split(/\s+/).forEach(function (pal, i) {
       if (i) { frag.appendChild(document.createTextNode(' ')); }
       var w = el('span', { 'class': 'w', text: pal }); w.style.setProperty('--i', i); frag.appendChild(w);
@@ -111,14 +111,14 @@
       var cv = fig.querySelector('canvas');
       if (svg) { var c = svg.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); c.style.width = '100%'; c.style.height = 'auto'; mini.appendChild(c); }
       else if (cv) { try { mini.appendChild(el('img', { src: cv.toDataURL('image/png'), alt: '' })); } catch (e) { /* sin miniatura */ } }
-      if (!mini.firstChild) { mini.appendChild(el('span', { 'class': 'ig-vacio', html: ASTERISCO + '<b>Interactivo</b>Se arma cuando lo usás' })); }
+      if (!mini.firstChild) { mini.appendChild(el('span', { 'class': 'ig-vacio', html: ASTERISCO + tr('<b>Interactivo</b>Se arma cuando lo usás', '<b>Interactive</b>It builds itself when you use it') })); }
       var u = fig._ui || {};
       grilla.appendChild(el('a', { 'class': 'ig-tarjeta', href: '#' + fig.id }, [
         mini,
         el('div', { 'class': 'ig-cuerpo' }, [
-          el('span', { 'class': 'ig-num', text: 'Gráfico ' + fig.getAttribute('data-n') + (u.tema ? ' · ' + u.tema : '') }),
+          el('span', { 'class': 'ig-num', text: tr('Gráfico ', 'Chart ') + fig.getAttribute('data-n') + (u.tema ? ' · ' + u.tema : '') }),
           el('span', { 'class': 'ig-titulo', text: u.titulo || '' }),
-          el('span', { 'class': 'ig-ver', text: 'Ver gráfico →' })
+          el('span', { 'class': 'ig-ver', text: tr('Ver gráfico →', 'See chart →') })
         ])
       ]));
     });

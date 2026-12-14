@@ -2,7 +2,7 @@
    arriba, como la mostraría un noticiero (solo la ventana, eje ajustado); abajo, toda la serie. */
 Labo.registrar('cherry', function (raiz, p) {
   var L = Labo, C = L.C;
-  var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var meses = window.LABO_MESES;
   var datos = p.datos.map(function (d, i) { return { i: i, fecha: new Date(d.fecha + 'T00:00:00'), v: d.v }; });
   function mes(f) { return meses[f.getMonth()] + ' ' + String(f.getFullYear()).slice(2); }
   function idx(s) { var f = new Date(s + 'T00:00:00').getTime(); var j = datos.findIndex(function (d) { return d.fecha.getTime() === f; }); return j < 0 ? 0 : j; }
@@ -13,16 +13,16 @@ Labo.registrar('cherry', function (raiz, p) {
   var abajo = L.el('div', { 'class': 'demo-lienzo' });
   var lectura = L.el('div', { 'class': 'demo-lectura' });
   raiz.appendChild(controles); raiz.appendChild(presets);
-  raiz.appendChild(L.el('p', { 'class': 'demo-subtitulo', text: 'Como lo mostraría un noticiero' })); raiz.appendChild(arriba);
+  raiz.appendChild(L.el('p', { 'class': 'demo-subtitulo', text: tr('Como lo mostraría un noticiero', 'How a news channel would show it') })); raiz.appendChild(arriba);
   raiz.appendChild(lectura);
-  raiz.appendChild(L.el('p', { 'class': 'demo-subtitulo', text: 'Toda la serie (la ventana elegida, en azul)' })); raiz.appendChild(abajo);
-  var cD = L.rango(controles, { rotulo: 'Desde', min: 0, max: datos.length - 2, paso: 1, valor: desde, formato: function (i) { return mes(datos[i].fecha); }, alCambiar: function (v) { desde = Math.min(v, hasta - 1); if (desde !== v) { cD.input.value = desde; } dibujar(); } });
-  var cH = L.rango(controles, { rotulo: 'Hasta', min: 1, max: datos.length - 1, paso: 1, valor: hasta, formato: function (i) { return mes(datos[i].fecha); }, alCambiar: function (v) { hasta = Math.max(v, desde + 1); if (hasta !== v) { cH.input.value = hasta; } dibujar(); } });
+  raiz.appendChild(L.el('p', { 'class': 'demo-subtitulo', text: tr('Toda la serie (la ventana elegida, en azul)', 'The whole series (the chosen window, in blue)') })); raiz.appendChild(abajo);
+  var cD = L.rango(controles, { rotulo: tr('Desde', 'From'), min: 0, max: datos.length - 2, paso: 1, valor: desde, formato: function (i) { return mes(datos[i].fecha); }, alCambiar: function (v) { desde = Math.min(v, hasta - 1); if (desde !== v) { cD.input.value = desde; } dibujar(); } });
+  var cH = L.rango(controles, { rotulo: tr('Hasta', 'To'), min: 1, max: datos.length - 1, paso: 1, valor: hasta, formato: function (i) { return mes(datos[i].fecha); }, alCambiar: function (v) { hasta = Math.max(v, desde + 1); if (hasta !== v) { cH.input.value = hasta; } dibujar(); } });
   (p.presets || []).forEach(function (pr) {
     L.boton(presets, pr.nombre, function () { var a = idx(pr.desde), b = idx(pr.hasta); hasta = b; desde = a; cH.fijar(b); cD.fijar(a); }, 'sec');
   });
   var titular = L.el('span', { 'class': 'titular-demo' }), detalle = L.el('span', { 'class': 'v' });
-  lectura.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'El titular' }), titular, detalle]));
+  lectura.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('El titular', 'The headline') }), titular, detalle]));
   var ancho = 640;
   function dibujar() {
     var ventana = datos.slice(desde, hasta + 1), a = ventana[0], b = ventana[ventana.length - 1];
@@ -52,8 +52,8 @@ Labo.registrar('cherry', function (raiz, p) {
     arriba.textContent = ''; arriba.appendChild(g1);
     abajo.textContent = ''; abajo.appendChild(g2);
     var sube = b.v > a.v;
-    titular.textContent = sube ? '«La inflación se disparó: pasó de ' + L.pct(a.v, 1) + ' a ' + L.pct(b.v, 1) + '»' : '«La inflación se desplomó: bajó de ' + L.pct(a.v, 1) + ' a ' + L.pct(b.v, 1) + '»';
-    detalle.textContent = 'Ventana de ' + ventana.length + ' meses: de ' + mes(a.fecha) + ' a ' + mes(b.fecha) + '.';
+    titular.textContent = sube ? tr('«La inflación se disparó: pasó de ', '«Inflation soared: it went from ') + L.pct(a.v, 1) + tr(' a ', ' to ') + L.pct(b.v, 1) + '»' : tr('«La inflación se desplomó: bajó de ', '«Inflation collapsed: it fell from ') + L.pct(a.v, 1) + tr(' a ', ' to ') + L.pct(b.v, 1) + '»';
+    detalle.textContent = tr('Ventana de ', 'Window of ') + ventana.length + tr(' meses: de ', ' months: from ') + mes(a.fecha) + tr(' a ', ' to ') + mes(b.fecha) + '.';
     raiz.setAttribute('data-signo', sube ? 'sube' : 'baja');
     raiz.setAttribute('data-desde', mes(a.fecha)); raiz.setAttribute('data-hasta', mes(b.fecha));
   }

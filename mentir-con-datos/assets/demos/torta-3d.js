@@ -15,15 +15,15 @@ Labo.registrar('torta-3d', function (raiz, p) {
   cuerpo.appendChild(lienzo); cuerpo.appendChild(panel);
   raiz.appendChild(controles); raiz.appendChild(cuerpo);
   L.opciones(controles, {
-    rotulo: 'Ver como', valor: modo,
-    items: [{ valor: '3d', texto: 'Torta 3D' }, { valor: 'plana', texto: 'Torta plana' }, { valor: 'barras', texto: 'Barras' }],
+    rotulo: tr('Ver como', 'View as'), valor: modo,
+    items: [{ valor: '3d', texto: tr('Torta 3D', '3D pie') }, { valor: 'plana', texto: tr('Torta plana', 'Flat pie') }, { valor: 'barras', texto: tr('Barras', 'Bars') }],
     alCambiar: function (v) { modo = v; dibujar(); }
   });
-  var cGiro = L.rango(controles, { rotulo: 'Girar la torta', min: 0, max: 359, paso: 1, valor: giro, formato: function (v) { return v + '°'; }, alCambiar: function (v) { giro = v; dibujar(); } });
-  L.rango(controles, { rotulo: 'Inclinación de la cámara', min: 12, max: 90, paso: 1, valor: incl, formato: function (v) { return v + '°'; }, alCambiar: function (v) { incl = v; dibujar(); } });
+  var cGiro = L.rango(controles, { rotulo: tr('Girar la torta', 'Rotate the pie'), min: 0, max: 359, paso: 1, valor: giro, formato: function (v) { return v + '°'; }, alCambiar: function (v) { giro = v; dibujar(); } });
+  L.rango(controles, { rotulo: tr('Inclinación de la cámara', 'Camera tilt'), min: 12, max: 90, paso: 1, valor: incl, formato: function (v) { return v + '°'; }, alCambiar: function (v) { incl = v; dibujar(); } });
 
   var tablaKpi = L.el('div', { 'class': 'kpis' });
-  panel.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Dato real → parte de la torta dibujada' })]));
+  panel.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Dato real → parte de la torta dibujada', 'Real figure → share of the drawn pie') })]));
   panel.appendChild(tablaKpi);
 
   // Porciones: ángulos de inicio y fin (en grados, antes de girar)
@@ -101,14 +101,14 @@ Labo.registrar('torta-3d', function (raiz, p) {
       function px(q) { return [12 + (q[0] - x0) * esc, 12 + (q[1] - y0) * esc]; }
       var linea = d3.line();
       var svg = d3.create('svg').attr('viewBox', '0 0 ' + w + ' ' + alto).attr('width', w).attr('role', 'img')
-        .attr('aria-label', modo === 'plana' ? 'Torta plana con las cuatro marcas' : 'Torta en 3D con las cuatro marcas, vista en perspectiva');
+        .attr('aria-label', modo === 'plana' ? tr('Torta plana con las cuatro marcas', 'Flat pie with the four brands') : tr('Torta en 3D con las cuatro marcas, vista en perspectiva', '3D pie with the four brands, seen in perspective'));
       // Primero los costados (de atrás hacia adelante), después las tapas
       caras.slice().sort(function (a, b) { return a.frente - b.frente; }).forEach(function (c) {
         c.costados.forEach(function (k) { svg.append('path').attr('d', linea(k.map(px)) + 'Z').attr('fill', oscurecer(c.q.color)).attr('stroke', C.papel).attr('stroke-width', 1); });
       });
       caras.forEach(function (c) {
         svg.append('path').attr('d', linea(c.tapa.map(px)) + 'Z').attr('fill', c.q.color).attr('stroke', C.papel).attr('stroke-width', 1.5)
-          .append('title').text(c.q.nombre + ': ' + c.q.valor + '% (en pantalla ocupa ' + L.pct(c.parece, 0) + ')');
+          .append('title').text(c.q.nombre + ': ' + c.q.valor + tr('% (en pantalla ocupa ', '% (on screen it takes up ') + L.pct(c.parece, 0) + ')');
         if (modo === 'plana') {
           var mid = ((c.q.a0 + c.q.a1) / 2 + giro) * Math.PI / 180, pos = px(proyectar(mid, false, alfa).map(function (v) { return v * 0.62; }));
           svg.append('text').attr('x', pos[0]).attr('y', pos[1]).attr('text-anchor', 'middle').attr('dy', '.35em')
@@ -124,7 +124,7 @@ Labo.registrar('torta-3d', function (raiz, p) {
       tablaKpi.appendChild(L.el('div', { 'class': 'kpi' }, [
         L.el('span', { 'class': 'k', text: c.q.nombre }),
         L.el('span', { 'class': 'v grande', text: c.q.valor + '% → ' + (modo === 'barras' ? c.q.valor + '%' : L.pct(c.parece, 0)) }),
-        L.el('span', { 'class': 'v', text: modo === 'barras' ? 'la barra mide lo mismo que el dato' : (Math.abs(dif) < 1.5 ? 'se ve como es' : (dif > 0 ? 'se ve ' + L.num(dif, 0) + ' puntos más grande' : 'se ve ' + L.num(-dif, 0) + ' puntos más chica')) })
+        L.el('span', { 'class': 'v', text: modo === 'barras' ? tr('la barra mide lo mismo que el dato', 'the bar measures the same as the data') : (Math.abs(dif) < 1.5 ? tr('se ve como es', 'looks as it is') : (dif > 0 ? tr('se ve ', 'looks ') + L.num(dif, 0) + tr(' puntos más grande', ' points bigger') : tr('se ve ', 'looks ') + L.num(-dif, 0) + tr(' puntos más chica', ' points smaller'))) })
       ]));
     });
     raiz.setAttribute('data-modo', modo);
@@ -132,5 +132,5 @@ Labo.registrar('torta-3d', function (raiz, p) {
     raiz.setAttribute('data-parece-ultima', caras[caras.length - 1].parece.toFixed(1));
   }
   L.responsivo(cuerpo, function (wd) { ancho = wd; dibujar(); });
-  L.tabla(raiz, porciones, [{ titulo: p.columna || 'Categoría', valor: 'nombre' }, { titulo: 'Participación (%)', valor: function (d) { return d.valor + '%'; }, num: true }]);
+  L.tabla(raiz, porciones, [{ titulo: p.columna || tr('Categoría', 'Category'), valor: 'nombre' }, { titulo: tr('Participación (%)', 'Share (%)'), valor: function (d) { return d.valor + '%'; }, num: true }]);
 });

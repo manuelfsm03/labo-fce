@@ -1,0 +1,2199 @@
+---
+title: "How to lie with data"
+subtitle: "and how to spot it"
+lang: en
+author:
+  - name: "Manuel Fernández San Martín"
+    affiliation: "Quantitative Methods Laboratory · FCE-UBA"
+format:
+  html:
+    output-file: mentir-con-datos-en.html
+    toc-title: "In this class"
+    include-in-header: assets/meta-en.html
+    crossref:
+      fig-title: Figure
+      fig-prefix: Figure
+      title-delim: "."
+---
+
+```{python}
+#| include: false
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import labo
+from labo import AZUL, DORADO, VERDE, GRIS, TINTA, TINTA_2, TRAMPA, HONESTO
+
+labo.LANG = "en"
+labo.estilo()
+labo.cache_api()
+ipc_reg = pd.read_csv("datos/ipc_regiones.csv", parse_dates=["fecha"]).set_index("fecha")
+var_ipc = ipc_reg.pct_change() * 100
+sal = pd.read_csv("datos/salarios.csv", parse_dates=["fecha"]).set_index("fecha")["salarios_registrados"]
+dol = pd.read_csv("datos/dolar_mensual.csv", parse_dates=["fecha"]).set_index("fecha")["dolar"]
+# Presidencies, for the shaded bands on long series (as in El Atlas). Month in which the government changes.
+gobiernos = [{"nombre": n, "corto": c, "desde": d, "hasta": h} for n, c, d, h in [
+    ("MENEM", "MENEM", "1989-07-01", "1999-12-01"), ("DE LA RÚA", "DLR", "1999-12-01", "2002-01-01"),
+    ("DUHALDE", "ED", "2002-01-01", "2003-05-01"), ("N. KIRCHNER", "NK", "2003-05-01", "2007-12-01"),
+    ("C. KIRCHNER", "CFK", "2007-12-01", "2015-12-01"), ("MACRI", "MM", "2015-12-01", "2019-12-01"),
+    ("A. FERNÁNDEZ", "AF", "2019-12-01", "2023-12-01"), ("MILEI", "JM", "2023-12-01", "2030-01-01")]]
+```
+
+```{=html}
+<figure class="hero-foto" id="hero-foto">
+  <img src="assets/moreno-trazo.png" alt="Line drawing of Guillermo Moreno's face, in thin strokes." width="640" height="700">
+</figure>
+```
+
+::: {.uso .solo-lectura}
+**How to use this page.** This is the whole class: you can read it at your own pace or project it. At the bottom right there is a **🎤 Talk mode** button that turns it into slides. Each slide carries everything for that moment, for example a chart together with the question about that chart. Move with the ← → arrows (or a clicker); the → arrow also uncovers the answers. Every question has its answer hidden: commit to a guess before you hit **Reveal**. Everything works offline. The examples come from Argentina, so the data, the news clips and the money are Argentine.
+:::
+
+## Prologue: numbers don't lie… or do they? {#prologo}
+
+:::: {.diapo .dos .media}
+
+::: {.gancho}
+Two TV news channels show INDEC's monthly inflation figure on the same day. Look at the headlines.
+
+```{python}
+#| echo: false
+#| fig-alt: "Two charts of monthly inflation with opposite headlines: one shows it doubled and the other that it halved."
+v = var_ipc["nacional"].dropna()
+a = v["2025-05":"2026-03"]
+b = v["2026-03":"2026-08"]
+fig, ejes = plt.subplots(1, 2, figsize=(9, 3.3), sharey=False)
+for ax, serie, titulo, color in [
+    (ejes[0], a, "Inflation has doubled\nand keeps climbing", TRAMPA),
+    (ejes[1], b, "Inflation halved\nin five months", HONESTO),
+]:
+    ax.plot(serie.index, serie.values, color=AZUL, marker="o", markersize=4)
+    ax.set_title(titulo, fontsize=12.5, fontweight=600, loc="left")
+    ax.set_ylim(serie.min() - 0.15, serie.max() + 0.25)
+    ax.yaxis.set_major_formatter(lambda y, _: labo.coma(y, 1) + "%")
+    ax.tick_params(axis="x", labelsize=8.5)
+    for f, val in [(serie.index[0], serie.iloc[0]), (serie.index[-1], serie.iloc[-1])]:
+        ax.annotate(labo.coma(val, 1) + "%", (f, val), textcoords="offset points", xytext=(0, 8),
+                    ha="center", fontsize=9.5, fontweight=600, color=TINTA)
+    meses = serie.index[:: max(1, len(serie) // 4)]
+    ax.set_xticks(meses, [labo.mes(m, "corto") for m in meses])
+fig.text(0.0, -0.04, "Source: INDEC, national CPI, monthly change.", fontsize=8.5, color=TINTA_2)
+plt.tight_layout()
+plt.show()
+```
+:::
+
+::: {.pregunta data-correcta="3"}
+Which of the two headlines is telling the truth?
+
+- The one on the left
+- The one on the right
+- Both
+- Neither
+
+::: {.respuesta}
+**Both.** The numbers come from INDEC and the charts are well made. The only thing that changes is which months each channel chose to show. With the same data you can tell opposite stories without making up a single number, and that is what this class is about.
+:::
+:::
+
+::::
+
+:::: {.diapo}
+
+Today we are going to learn how to lie with data. We are going to build misleading charts and numbers on purpose, to understand how they work and to notice **when someone does it to us**.
+
+We are going to follow the path of a number. First someone *chooses* what to measure, whom to ask and which period to look at; then they *calculate* a summary, and finally they *draw* it. You can cheat at any of those steps, and the tricks in the early steps are the hardest to see. We'll go in order, from the moment the data is born until it reaches the headline.
+
+::: {.rio}
+::: {.tramo}
+[Act I]{.n}
+
+#### What gets chosen {.unnumbered .unlisted}
+
+What gets measured, who gets asked, which period is shown, what gets rewarded.
+:::
+::: {.tramo}
+[Act II]{.n}
+
+#### What gets calculated {.unnumbered .unlisted}
+
+Averages, percentages, probabilities, correlations.
+:::
+::: {.tramo}
+[Act III]{.n}
+
+#### What gets seen {.unnumbered .unlisted}
+
+Axes, pies, drawings, maps.
+:::
+:::
+
+```{=html}
+<div class="rio-flecha" aria-hidden="true"><span>the data is born: the class starts here</span><span class="linea"></span><span>it reaches the headline</span></div>
+```
+
+::::
+
+```{=html}
+<div class="banda column-screen diapo">
+  <div class="banda-inner">
+    <div>
+      <div class="kicker">Anscombe's quartet (1973)</div>
+      <p class="lema">Same numbers, <b>four</b> stories.</p>
+      <p>These are four sets of 11 points with the same mean, the same variance, the same correlation (0.82) and the same regression line. Before uncovering them: what do you think the four charts look like?</p>
+      <p>Then click I, II, III and IV, and drag a point to see how the line and the console change.</p>
+      <div class="desafio"><p>Someone come up to the front. In set I, how low can you push R² by moving <strong>a single point</strong>? And how high?</p></div>
+    </div>
+    <figure class="anscombe velado" id="anscombe">
+      <div class="ans-velo"><button type="button">👀 Show the four charts</button></div>
+      <div class="ans-stage">
+        <div class="frame">
+          <div class="ans-top">
+            <span>Dataset</span>
+            <span class="seg" id="ans-sets" role="group" aria-label="Anscombe dataset">
+              <button type="button" data-set="0" aria-pressed="true">I</button>
+              <button type="button" data-set="1" aria-pressed="false">II</button>
+              <button type="button" data-set="2" aria-pressed="false">III</button>
+              <button type="button" data-set="3" aria-pressed="false">IV</button>
+              <button type="button" class="ans-reset" id="ans-reset" hidden>Reset</button>
+            </span>
+          </div>
+          <svg id="ans-plot" viewBox="0 0 440 326" role="img" aria-label="Scatter plot of Anscombe's quartet with its regression line"></svg>
+        </div>
+        <details class="console" id="ans-console-box" open>
+          <summary><span class="c-caret" aria-hidden="true"></span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="c-tabs" id="ans-lang"><button type="button" data-lang="py" aria-pressed="true">Python</button><button type="button" data-lang="r" aria-pressed="false">R</button></span><span class="c-hint">Show the console</span></summary>
+          <pre id="ans-console" aria-label="Console output"></pre>
+        </details>
+      </div>
+      <figcaption><i>Anscombe (1973):</i> four datasets with the same mean, variance, correlation and regression line. <span class="hint">Drag a point and watch the console.</span></figcaption>
+    </figure>
+  </div>
+</div>
+```
+
+::: {.receta}
+The means, the variances and the correlation of the four sets take just a few lines of pandas. Copy it into Colab and try it:
+
+```{python}
+#| eval: false
+import pandas as pd
+
+x = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5]
+data = {
+    "I":   (x, [8.04, 6.95, 7.58, 8.81, 8.33, 9.96, 7.24, 4.26, 10.84, 4.82, 5.68]),
+    "II":  (x, [9.14, 8.14, 8.74, 8.77, 9.26, 8.10, 6.13, 3.10, 9.13, 7.26, 4.74]),
+    "III": (x, [7.46, 6.77, 12.74, 7.11, 7.81, 8.84, 6.08, 5.39, 8.15, 6.42, 5.73]),
+    "IV":  ([8] * 7 + [19] + [8] * 3, [6.58, 5.76, 7.71, 8.84, 8.47, 7.04, 5.25, 12.50, 5.56, 7.91, 6.89]),
+}
+anscombe = pd.concat([pd.DataFrame({"set": k, "x": xs, "y": ys}) for k, (xs, ys) in data.items()])
+
+g = anscombe.groupby("set")
+g.agg(mean_x=("x", "mean"), mean_y=("y", "mean"), var_x=("x", "var"), var_y=("y", "var")).round(2)
+g.apply(lambda d: d.x.corr(d.y)).round(3)       # all four give 0.816
+```
+:::
+
+::: {.antidoto data-truco="Summaries that hide things" data-pregunta="Did I see the data, or just a summary?"}
+**Ask to see the data, not just the summary.** An average, a correlation or a regression line squeeze everything into one number, and the shape of the data gets lost. Before you believe a summary, plot it.
+:::
+
+# Act I · Lying with data {.unnumbered}
+
+::: {.acto-banda .column-screen .acto-1}
+::: {.acto-interior}
+[Act I · What gets chosen]{.acto-pill}
+
+We start where the data is born: what counts as what, who gets asked, which period is shown and what happens when a number becomes a target. Here the chart and the arithmetic can be perfect, because the trick was played earlier, and that is why it is so hard to see.
+:::
+:::
+
+:::: {.diapo}
+
+::: {.pyme}
+```{=html}
+<svg viewBox="0 0 40 28" role="img" aria-label="An alfajor">
+  <path d="M1,10 L1,19 A19,7 0 0 0 39,19 L39,10 Z" fill="#5C3A21"/>
+  <path d="M1,13.5 A19,7 0 0 0 39,13.5 L39,16 A19,7 0 0 1 1,16 Z" fill="#BD871C"/>
+  <ellipse cx="20" cy="10" rx="19" ry="7" fill="#7A4B2A"/>
+  <ellipse cx="14" cy="8.2" rx="7" ry="2.2" fill="#96643C"/>
+</svg>
+```
+
+::: {.pyme-texto}
+[The small business in this class · made up]{.medio}
+[Dulce Dato S.R.L.]{.pyme-nombre}
+
+An alfajor factory in Lanús, on the outskirts of Buenos Aires (an alfajor is Argentina's favourite snack: two biscuits with dulce de leche in the middle, often dipped in chocolate). There are 24 people: 22 employees, the sales manager and Marta, the owner. They sell about 400,000 alfajores a month to corner kiosks, grocery stores and a few supermarkets, and they have an online shop.
+
+Marta makes decisions with numbers every day. Sometimes they are presented to her honestly and sometimes not, and other times she is the one who wants to convince someone (the bank, a client, her staff). We'll see her on both sides.
+:::
+:::
+
+::::
+
+## 1 · What are you measuring? {#definiciones}
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Monday meeting at Dulce Dato · made up]{.medio}
+[We have 4,800 customers]{.titular}
+
+Marta asks the sales manager how many customers the company has. The sales manager gets a bonus based on the size of his portfolio.
+:::
+
+::: {.pregunta data-correcta="4"}
+How many customers does Dulce Dato have?
+
+- 4,800
+- 1,240
+- 610
+- It depends on what counts as a "customer"
+
+::: {.respuesta}
+**It depends on what counts as a "customer".** The 4,800 are everyone who bought *at some point* since the factory opened in 2014. Those who bought in the last year are 1,240, and in the last month, 610. All three numbers are true and come from the same spreadsheet. The sales manager, who is paid according to the size of his portfolio, picked the definition that suited him best.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+Before calculating anything, someone decides **what counts as what**. "Customer", "sale", "employee", "poor", "unemployed": each word hides a definition, and nudging it a little changes the number a lot. Is a sale when you invoice, when you deliver or when you get paid? Does someone hired through an agency count as staff? Is the kiosk that bought once, five years ago, still a customer? There is almost never a false number: the definition is in the fine print, and hardly anyone reads it.
+
+::::
+
+::: {.receta}
+In pandas, the definition is just one more parameter: the same data gives different numbers.
+
+```{python}
+import pandas as pd
+
+purchases = pd.DataFrame({
+    "customer": ["Kiosco Ana", "Almacén Lito", "Kiosco Ana", "Maxikiosco 24", "Almacén Lito", "Kiosco El Pibe"],
+    "date": pd.to_datetime(["2026-09-28", "2026-09-10", "2025-12-01", "2025-11-15", "2024-03-02", "2019-07-19"]),
+})
+today = pd.Timestamp("2026-09-30")
+last = purchases.groupby("customer").date.max()                       # <1>
+
+for definition, days in [("bought in the last month", 30), ("bought in the last year", 365), ("bought at some point", None)]:
+    active = last if days is None else last[today - last <= pd.Timedelta(days=days)]   # <2>
+    print(f"Customers who {definition}: {len(active)}")
+```
+1. Each customer's last purchase.
+2. Changing `days` changes the definition of "customer". The data is always the same.
+:::
+
+:::: {.diapo}
+
+In economics the same thing happens with poverty, unemployment, informality or inflation. Each one has a technical definition that doesn't always match the everyday meaning, and that sometimes changes between countries or between years.
+
+::: {.pregunta data-correcta="2"}
+Someone worked **one hour** last week, mowing a neighbour's lawn for money. For INDEC (Argentina's statistics office), are they unemployed?
+
+- Yes: one hour isn't a job
+- No: they count as employed
+- It depends on whether they're looking for another job
+
+::: {.respuesta}
+**No: they count as employed.** Following international standards (ILO), the Permanent Household Survey counts as employed anyone who worked at least one hour in the reference week. If they want to work more hours, they are an *underemployed* worker. And someone who wants to work but didn't go out looking isn't unemployed either, but *inactive*. The rules aren't a trick, but you need to know them before comparing numbers.
+:::
+:::
+
+::::
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+grupos_ocupacion = [
+    {"nombre": "Fully employed", "n": 56, "estado": "ocupado"},
+    {"nombre": "Worked only a few hours", "n": 6, "regla": "pocas_horas"},
+    {"nombre": "Welfare plan with work requirement", "n": 3, "regla": "plan"},
+    {"nombre": "Unemployed (looked for work)", "n": 5, "estado": "desocupado"},
+    {"nombre": "Discouraged (want to work, didn't look)", "n": 3, "regla": "desalentado"},
+    {"nombre": "Inactive (studying, retired, caring for someone)", "n": 27, "estado": "inactivo"},
+]
+labo.demo("definiciones", grupos=grupos_ocupacion, figura=dict(
+    tema="Definitions", titulo="With the same 100 people, unemployment can range from 7% to 23%",
+    bajada="Unemployment rate depending on who gets counted as unemployed. Try the rules.",
+    fuente="own elaboration; 100 made-up people, in proportions similar to those of the EPH (INDEC)."))
+```
+
+These are 100 made-up people, in proportions similar to those of the household survey. Depending on whom you count as unemployed, the rate goes from 7% to over 20%. The right thing is to use the standard definition and, if you want to show something else, show it separately and under its own name (the underemployment rate, or unemployment plus the discouraged).
+
+::::
+
+### ⭐ When the liar is the one doing the measuring
+
+:::: {.diapo}
+
+::: {.pregunta data-correcta="3"}
+How much inflation was there in Argentina in 2010?
+
+- 10.9%, as INDEC reported
+- Around 25%
+- We don't know for sure
+
+::: {.respuesta}
+**We don't know for sure.** INDEC reported 10.9%. But in January 2007, led by the Secretary of Domestic Trade (Guillermo Moreno, who is hiding on the cover), the government took over the agency, removed the technical head of the price index, and the index stopped being credible. Private consultancies and several provinces measured more than double, and a study using online supermarket prices (Cavallo, 2013) found that between 2007 and 2011 inflation was almost three times the official figure. Even the rounding was odd: from mid-2008, for 33 months in a row, official monthly inflation never rounded up. That's like getting 33 heads in a row with a coin, something that happens once every 8.59 billion tries ([FIEL worked it out in a 2011 note](https://www.fiel.org/publicaciones/ArticulosDiario/Perfil%20AV%205-2011.pdf)). In 2016 a statistical emergency was declared, and INDEC itself warned that the series published since 2007 should be treated with caution.
+:::
+:::
+
+::::
+
+This is the most serious case, because the data is ruined at the source and no chart can fix it afterwards. That's why it matters so much that public statistics are independent and publish their methods.
+
+::: {.antidoto data-truco="Definitions" data-pregunta="How was the thing being measured defined? Who measured it, and with what method?"}
+**Read the definition.** Before comparing numbers, check what counts as what and who produced it.
+:::
+
+## 2 · Who did you ask? {#muestras}
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Poll on Dulce Dato's Instagram · made up]{.medio}
+[71% love the new pistachio alfajor, according to a poll with over 1,500 responses]{.titular}
+
+Marta has to decide whether to make it for every kiosk or keep it as a trial.
+:::
+
+::: {.pregunta data-correcta="3"}
+Would you launch it in every kiosk?
+
+- Yes: 1,500 responses is a lot
+- Yes, if the margin of error is small
+- Not yet: who answered matters more than how many
+
+::: {.respuesta}
+**Not yet.** The people who answered are the ones who follow the brand and also felt like answering, that is, the fans, who look nothing like the average kiosk customer. More responses of the same kind don't fix it. In 1936 the magazine *Literary Digest* collected over two million mail-in responses and predicted that Roosevelt would lose; he won by a landslide. George Gallup got it right with a much smaller but well-chosen sample.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+You almost never measure the whole population: you take a **sample**. There are two ways to lie (or get it wrong) there:
+
+- **Biased samples.** Online polls, people who volunteer for a study, "I asked the sales team", "I asked my friends". We all do the same when we generalise from the people we know.
+- **Tiny samples.** "66% of men say money is their top priority" (they asked 15). A classic book tells how "a third of the women who went to university married a professor": there were three women, and one of them married a professor.
+
+::::
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("muestra", poblacion=10_000, verdad=0.40, n_aleatoria=400, prob_responde_favor=0.30, prob_responde_contra=0.08,
+          frase="say they love it", eje="% of responses that say they love it", figura=dict(
+              tema="Samples", titulo="The Instagram poll gets more responses, but always misses in the same direction",
+              bajada="Share who love the pistachio alfajor, in each simulated poll. Of the 10,000 customers, 40% love it.",
+              fuente="simulation with 10,000 made-up customers."))
+```
+
+Click each button several times. Which one gets more responses? Which one misses by more? Why does the Instagram poll always miss in the same direction?
+
+::::
+
+### The ones that didn't come back
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="World War II"}
+The planes coming back from combat land with bullet holes like the ones in the drawing.
+
+```{=html}
+<svg class="avion" viewBox="0 0 400 360" role="img" aria-label="Plane seen from above with bullet holes on the wings, fuselage and tail, and none on the engines or cockpit.">
+  <g fill="#C9C4B6">
+    <path d="M200,20 C212,20 216,40 216,70 L216,300 C216,320 208,340 200,345 C192,340 184,320 184,300 L184,70 C184,40 188,20 200,20 Z"/>
+    <path d="M184,130 L40,175 L40,195 L184,178 Z"/><path d="M216,130 L360,175 L360,195 L216,178 Z"/>
+    <path d="M186,290 L130,315 L130,328 L186,316 Z"/><path d="M214,290 L270,315 L270,328 L214,316 Z"/>
+  </g>
+  <g fill="#8C8A82"><ellipse cx="110" cy="168" rx="10" ry="24"/><ellipse cx="290" cy="168" rx="10" ry="24"/><ellipse cx="200" cy="48" rx="8" ry="13"/></g>
+  <g fill="#BD432F">
+    <circle cx="60" cy="183" r="3.5"/><circle cx="76" cy="179" r="3.5"/><circle cx="88" cy="188" r="3.5"/><circle cx="134" cy="167" r="3.5"/><circle cx="144" cy="179" r="3.5"/>
+    <circle cx="152" cy="160" r="3.5"/><circle cx="166" cy="172" r="3.5"/><circle cx="172" cy="152" r="3.5"/><circle cx="236" cy="153" r="3.5"/><circle cx="252" cy="170" r="3.5"/>
+    <circle cx="266" cy="158" r="3.5"/><circle cx="318" cy="183" r="3.5"/><circle cx="332" cy="187" r="3.5"/><circle cx="345" cy="181" r="3.5"/><circle cx="230" cy="172" r="3.5"/>
+    <circle cx="196" cy="110" r="3.5"/><circle cx="205" cy="140" r="3.5"/><circle cx="197" cy="192" r="3.5"/><circle cx="206" cy="216" r="3.5"/><circle cx="194" cy="240" r="3.5"/>
+    <circle cx="203" cy="263" r="3.5"/><circle cx="197" cy="286" r="3.5"/><circle cx="150" cy="318" r="3.5"/><circle cx="162" cy="313" r="3.5"/><circle cx="242" cy="313" r="3.5"/><circle cx="256" cy="320" r="3.5"/>
+  </g>
+</svg>
+```
+:::
+
+::: {.pregunta data-correcta="2"}
+You need to add armour, but it's heavy: you can only reinforce one part. Where do you put it?
+
+- On the wings, fuselage and tail, where there are more holes
+- On the engines and cockpit, where there are no holes
+
+::: {.respuesta}
+**On the engines and cockpit.** The statistician Abraham Wald realised that the sample only included the planes *that came back*. The ones hit in the engine or the cockpit didn't come back to tell the tale. The holes show where a plane can take a hit and still make it home. This is called **survivorship bias**, and it also shows up in a company's satisfaction survey (customers who left angry don't answer it) or in investment funds that "always made money" (the ones that lost closed down and are no longer on the list).
+:::
+:::
+
+::::
+
+::: {.receta}
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(1)
+loves_it = rng.random(10_000) < 0.40                 # 10,000 customers: 40% love pistachio (the truth)
+
+# Instagram: 30% of the fans answer, and 8% of everyone else
+answers = rng.random(10_000) < np.where(loves_it, 0.30, 0.08)         # <1>
+print(f"Instagram: {loves_it[answers].mean():.0%} say they love it, with {answers.sum()} responses")
+
+random_sample = rng.choice(loves_it, size=400, replace=False)              # <2>
+print(f"Random: {random_sample.mean():.0%} say they love it, with 400 responses")
+```
+1. Who answers depends on what they think: the sample is biased, however big it gets.
+2. A small random sample lands much closer.
+:::
+
+::: {.antidoto data-truco="Samples" data-pregunta="Who did they ask, how many were there and who was left out?"}
+**Ask who they asked.** How many there were, how they were chosen and who is missing (the ones who didn't answer, the ones who didn't survive). A huge but badly chosen poll still gets it wrong.
+:::
+
+## 3 · Pick the window, pick the story {#cherry-picking}
+
+```{python}
+#| include: false
+inflacion = (ipc_reg["nacional"].pct_change() * 100).dropna()
+```
+
+### The trick
+
+:::: {.diapo}
+
+Remember the two news channels from the start? The one that said inflation "keeps climbing" showed May 2025 to March 2026, which is 11 months, an odd number. Starting one month earlier, you no longer saw a steady rise, and from December 2023 you saw a huge drop.
+
+This is called **cherry picking**: keeping the part of the data that supports your position and leaving out the part that contradicts it. You do it by choosing where the chart starts and ends, which countries get compared, which years or which base month.
+
+You see it all the time in companies. The manager shows sales "since I arrived", the owner takes only the good months to the bank, and the supplier compares their price with the competition's in exactly the month the other one was more expensive.
+
+::::
+
+### Folding the page
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="A real case"}
+[Interview on C5N, August 2020]{.medio}
+[We should cut this chart off here]{.titular}
+
+President Alberto Fernández is talking about the deal with bondholders. Someone hands him a chart with the debt payments due each year, before and after the deal, and before showing it he folds the page.
+
+```{=html}
+<figure class="imagen-clase"><img src="assets/alberto-c5n.jpg" width="700" height="548" alt="Alberto Fernández, at the Olivos residence, shows the camera a folded sheet with a bar chart."></figure>
+```
+:::
+
+::: {.pregunta data-correcta="2"}
+What was left on the other side of the fold?
+
+- Nothing important: years far in the future
+- The years in which, with the deal, the country pays more than before
+- The source of the chart
+
+::: {.respuesta}
+**The years in which, with the deal, the country pays more.** The full chart is on the next slide.
+:::
+:::
+
+::::
+
+:::: {.diapo .dos .media}
+
+```{=html}
+<figure class="imagen-clase"><img src="assets/deuda-guzman.jpg" width="776" height="584" alt="Chart of debt payments from 2020 to 2030: up to 2024 the proposal pays much less than the previous profile, and in 2025, 2029 and 2030 it pays more."></figure>
+```
+
+::: {.lado}
+**On the other side of the fold.** The full chart, which economy minister Guzmán had shown that same day, ran until 2030. Up to 2024, the payments with the deal (orange) are much lower than before (light blue), but in 2025, 2029 and 2030 they are higher, because the deal stretched out the maturities.
+
+The savings were real: specialists put them at over 30 billion dollars. But looking only at the first few years makes them look much bigger.
+:::
+
+::::
+
+### Switching series
+
+:::: {.diapo .dos .serie}
+
+::: {.lado}
+Another way to pick the window is to pick **which series** to look at, after seeing which one suits you. INDEC publishes economic activity (the EMAE) seasonally adjusted and as trend-cycle. In March 2026, the seasonally adjusted series rose 3.5%:
+
+```{=html}
+<figure class="imagen-clase tuit"><img src="assets/tuit-caputo-marzo.png" width="581" height="554" alt="Tweet by economy minister Luis Caputo on 21 May 2026: the level of economic activity hit a new all-time high in March, with 3.5% monthly growth in the seasonally adjusted series."></figure>
+```
+:::
+
+```{=html}
+<figure class="video-clase vertical">
+  <video controls preload="auto" playsinline poster="assets/videos/caputo-emae.jpg" src="assets/videos/caputo-emae.mp4" aria-label="Economy minister Luis Caputo on the Carajo stream, October 2026, on the seasonally adjusted EMAE (in Spanish)"></video>
+  <figcaption>In July the same series fell 2.9%. Economy minister Caputo, in October (in Spanish).</figcaption>
+</figure>
+```
+
+::::
+
+Around those same days, President Milei said on LN+: «We focus on the trend-cycle indicator». Something similar happened with poverty: in the first half of 2026 it rose 4.1 points against the previous half, and the official tweet compared it with the first half of 2024.
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("cherry", [{"fecha": f.strftime("%Y-%m-%d"), "v": round(v, 2)} for f, v in inflacion.items()],
+          inicial={"desde": "2025-05-01", "hasta": "2026-03-01"},
+          presets=[
+              {"nombre": "The news channel", "desde": "2025-05-01", "hasta": "2026-03-01"},
+              {"nombre": "Since Dec 23", "desde": "2023-12-01", "hasta": inflacion.index[-1].strftime("%Y-%m-%d")},
+              {"nombre": "Last 6 months", "desde": inflacion.index[-6].strftime("%Y-%m-%d"), "hasta": inflacion.index[-1].strftime("%Y-%m-%d")},
+              {"nombre": "Whole series", "desde": inflacion.index[0].strftime("%Y-%m-%d"), "hasta": inflacion.index[-1].strftime("%Y-%m-%d")},
+          ], periodos=gobiernos, figura=dict(
+              tema="Cherry picking", titulo="Depending on the window you pick, inflation soars or collapses",
+              bajada="Monthly inflation, national CPI (%). Top: the chosen window; bottom: the whole series on a log scale.",
+              fuente="INDEC, national headline CPI, via datos.gob.ar."))
+```
+
+::: {.desafio data-minutos="2"}
+**Two teams, same series.** Team A has to find the most honest-looking window in which "inflation soared". Team B, one in which it "collapsed". The winner is the most dramatic headline the other team can't refute *without changing the window*.
+:::
+
+::::
+
+Don't settle for a single chart from a single outlet, however tidy it looks: look at the whole series, compare sources and, when you can, go to where the data comes from. INDEC publishes the full series and it's free.
+
+::: {.receta}
+```{python}
+# In how many windows of at least 6 months does inflation "go up", and in how many does it "go down"?
+url = "https://apis.datos.gob.ar/series/api/series/?ids=148.3_INIVELNAL_DICI_M_26&format=csv&limit=5000"
+level = pd.read_csv(url, index_col=0, parse_dates=True,
+                    storage_options={"User-Agent": "Mozilla/5.0"}).iloc[:, 0]   # <1>
+inflation = level.pct_change().dropna() * 100                   # monthly change
+up = down = 0
+for i in range(len(inflation)):
+    for j in range(i + 6, len(inflation)):                       # <2>
+        if inflation.iloc[j] > inflation.iloc[i]:
+            up += 1
+        else:
+            down += 1
+print(f"Windows where it 'goes up': {up} · where it 'goes down': {down}")  # <3>
+```
+1. The datos.gob.ar API rejects the "User-Agent" that Python sends by default (error 403). Sending any other one is enough.
+2. Every possible window of 6 months or more: each one is a possible headline.
+3. There are thousands of windows that tell each story, and in all of them the numbers are true.
+:::
+
+::: {.antidoto data-truco="Cherry picking" data-pregunta="Why does the chart start and end right there? What happens if I widen the window?"}
+**Ask why it starts and ends there.** Ask for the full series. If the conclusion flips when you move the window a couple of months, be suspicious.
+:::
+
+## 4 · When a measure becomes a target {#goodhart}
+
+```{python}
+#| include: false
+# New customers and sales at Dulce Dato, Oct 2024 to Sep 2026 (made up). Both follow demand (the cold and
+# some chance): in winter more alfajores get sold and more customers show up. In Oct 2025 Marta starts paying the
+# sales manager a bonus per new customer.
+rng_g = np.random.default_rng(11)
+meses_g = pd.date_range("2024-10-01", "2026-09-01", freq="MS")
+demanda_g = np.cos(2 * np.pi * (meses_g.month - 7) / 12) + np.convolve(rng_g.normal(0, 0.5, len(meses_g) + 2), np.ones(3) / 3, "valid")
+sin_bono = pd.DataFrame({"fecha": meses_g,
+                         "clientes": (42 + 9 * demanda_g + rng_g.normal(0, 2, len(meses_g))).round(1),
+                         "ventas": (390 + 25 * demanda_g + rng_g.normal(0, 5, len(meses_g))).round(1)})
+inicio_bono, peso_bono = pd.Timestamp("2025-10-01"), 0.6
+# The effect of the bonus (the same arithmetic as the interactive): it grows a little each month after it starts
+meses_con_bono = np.maximum(0, (sin_bono.fecha.dt.year - 2025) * 12 + sin_bono.fecha.dt.month - 10 + 1)
+con_bono = sin_bono.assign(clientes=sin_bono.clientes + peso_bono * 22 * meses_con_bono,
+                           ventas=sin_bono.ventas - peso_bono * 7 * meses_con_bono)
+antes_g, despues_g = con_bono[con_bono.fecha < inicio_bono], con_bono[con_bono.fecha >= inicio_bono]
+record_g = con_bono.clientes.iloc[-1]
+# Against the same month a year earlier (no bonus), so the cold doesn't change the comparison
+hace_un_anio = con_bono.set_index("fecha").loc["2025-09-01"]
+caida_ventas_g = 100 * (1 - con_bono.ventas.iloc[-1] / hace_un_anio.ventas)
+veces_g = record_g / hace_un_anio.clientes
+```
+
+:::: {.diapo}
+
+Pedro Rosemblat asks Luquitas Rodríguez (both are Argentine streamers) how they measure whether what they make "lands".
+
+```{=html}
+<figure class="video-clase">
+  <video controls preload="auto" playsinline poster="assets/videos/goodhart-luquitas.jpg" src="assets/videos/goodhart-luquitas.mp4" aria-label="Clip from Pedro Rosemblat's interview with Luquitas Rodríguez on Gelatina (in Spanish)"></video>
+  <figcaption>Agencies count mentions and views, and those numbers rank the whole industry. What happens when everyone starts working for those numbers? (In Spanish.)</figcaption>
+</figure>
+```
+
+::::
+
+:::: {.diapo}
+
+::: {.gancho}
+[Marta, at the October 2025 meeting · made up]{.medio}
+[I want to sell more]{.titular}
+
+Looking at last year's numbers, Marta sees that the months with more new customers are also the months with more sales. It makes sense: every new kiosk is one more place buying alfajores.
+
+So she decides that, starting in October, the sales manager will get a bonus for every new customer he brings in. A year later, the sales manager shows her his dashboard.
+:::
+
+::::
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="A year later"}
+[The sales manager's dashboard · made up]{.medio}
+[Record: `{python} labo.coma(record_g, 0)` new customers in September]{.titular}
+
+```{python}
+#| echo: false
+#| fig-alt: "Bars of Dulce Dato's new customers per month: around 40 until September 2025 and then climbing nonstop to almost 200."
+fig, ax = plt.subplots(figsize=(7, 3))
+colores_g = [AZUL] * (len(con_bono) - 1) + [DORADO]
+ax.bar(con_bono.fecha, con_bono.clientes, width=22, color=colores_g)
+ax.annotate(labo.coma(record_g, 0), (con_bono.fecha.iloc[-1], record_g), textcoords="offset points", xytext=(0, 5),
+            ha="center", fontweight=600)
+ax.set_xticks(con_bono.fecha[::3], [labo.mes(f, "corto") for f in con_bono.fecha[::3]])
+ax.set_title("New customers per month", loc="left")
+plt.show()
+```
+:::
+
+::: {.pregunta data-correcta="2"}
+Would you renew the sales manager's bonus?
+
+- Yes, he earned it: it's a record
+- It depends: you need to check what happened to sales
+- No: bonuses never work
+
+::: {.respuesta}
+**You need to check sales, and they went down.** The sales manager learned to manufacture new customers: he opens a separate account for each branch of the same supermarket, gives a free box to kiosks that buy once and never come back, and spends more time chasing tiny customers than looking after the big ones. Compared with September last year, new customers multiplied by `{python} labo.coma(veces_g, 0)` and sales fell `{python} labo.coma(caida_ventas_g, 0)`%.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+It's known as **Goodhart's law**, after Charles Goodhart, a Bank of England economist who put it forward in 1975: any statistical regularity tends to break down as soon as you use it to control something. The famous phrasing is the anthropologist Marilyn Strathern's: **when a measure becomes a target, it ceases to be a good measure.**
+
+Before the bonus, new customers were a good thermometer for Dulce Dato, because they went up when sales went up. As soon as Marta started paying for that number, the manager found ways to move it without selling more. He didn't even have to lie; he did what paid.
+
+Other examples: the call centre that measures how long calls last, where operators learn to hang up fast, or the old joke about the Soviet nail factory. If the target is in tonnes, it makes one giant nail, and if it's in units, millions of useless little nails.
+
+::::
+
+### ⭐ The money that stopped warning
+
+:::: {.diapo}
+
+::: {.pregunta data-correcta="2"}
+In 1970s Britain, the amount of money in the economy and inflation moved fairly closely together. In 1980, to bring inflation down, Margaret Thatcher's government set a target for the amount of money. What happened?
+
+- The amount of money grew within the target and inflation fell
+- The amount of money overshot the target and, even so, inflation fell
+- The amount of money met the target, but inflation stayed high
+
+::: {.respuesta}
+**It overshot the target and, even so, inflation fell.** The aggregate they chose (called £M3) was supposed to grow between 7% and 11% in the first year, and it grew almost 20%. Banks and savers changed how they held and lent money, and £M3 stopped saying what it used to say. Inflation fell from 18% in 1980 to under 5% in 1983, for other reasons: a deep recession and sky-high interest rates. By the middle of the decade, the government dropped the target. Goodhart had made his warning with exactly these money aggregates in mind.
+:::
+:::
+
+::::
+
+We saw the Argentine version in module 1: in 2007, when the inflation number became a political target, the government simply took over the agency that measured it.
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("goodhart", [{"fecha": f.strftime("%Y-%m-%d"), "clientes": c, "ventas": v}
+                       for f, c, v in sin_bono[["fecha", "clientes", "ventas"]].itertuples(index=False)],
+          desde=inicio_bono.strftime("%Y-%m-%d"), peso=peso_bono, figura=dict(
+              tema="Goodhart's law", titulo="Once the bonus pays per new customer, customers soar and sales fall",
+              bajada="Dulce Dato's new customers and sales per month, with the average of the no-bonus year = 100. Move how much of the bonus depends on new customers.",
+              fuente="made-up data."))
+```
+
+::: {.desafio}
+At what bonus weight does the dashboard show twice as many new customers as a typical month? Look at the correlation: at what point do new customers stop telling you how sales are doing?
+:::
+
+::::
+
+::: {.receta}
+```{python}
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(11)
+months = pd.date_range("2024-10-01", "2026-09-01", freq="MS")
+cold = np.cos(2 * np.pi * (months.month - 7) / 12)                  # more alfajores sell in winter
+demand = cold + np.convolve(rng.normal(0, 0.5, len(months) + 2), np.ones(3) / 3, "valid")   # plus some chance
+data = pd.DataFrame({"customers": 42 + 9 * demand + rng.normal(0, 2, len(months)),
+                     "sales": 390 + 25 * demand + rng.normal(0, 5, len(months))}, index=months)
+
+with_bonus = data.index >= "2025-10-01"
+months_with_bonus = np.cumsum(with_bonus)                           # 1, 2, 3... since the bonus starts
+data["customers"] += 0.6 * 22 * months_with_bonus                   # <1>
+data["sales"] -= 0.6 * 7 * months_with_bonus                        # <2>
+
+print("Correlation without bonus:", round(data[~with_bonus].corr().iloc[0, 1], 2))
+print("Correlation with bonus:", round(data[with_bonus].corr().iloc[0, 1], 2))   # <3>
+```
+1. "Manufactured" customers: every month with the bonus, more accounts show up that buy once.
+2. And sales drop a little: discounts to hook customers and less time for the big ones.
+3. The relationship between the two series, which was the reason to watch new customers in the first place, flips.
+:::
+
+::: {.antidoto data-truco="Targets" data-pregunta="Does someone gain something if this number goes up? Can it be moved without moving what matters?"}
+**Ask who gets paid for that number.** When an indicator is used to reward or punish, people learn to move it. Also look at what the indicator was supposed to reflect, and don't settle for a single measure.
+:::
+
+# Act II · Lying with statistics {.unnumbered}
+
+::: {.acto-banda .column-screen .acto-2}
+::: {.acto-interior}
+[Act II · What gets calculated]{.acto-pill}
+
+Now the data has been collected and the arithmetic is right. The trick lies in **which number** gets chosen to summarise it and **what it gets compared against**.
+:::
+:::
+
+## 5 · The average nobody earns {#promedio}
+
+```{python}
+#| include: false
+# The 24 salaries at Dulce Dato, in millions of pesos per month (made up)
+plantilla = pd.DataFrame(
+    [(f"Line worker {i + 1}", s) for i, s in enumerate([1.18, 1.20, 1.22, 1.24, 1.25, 1.26, 1.28, 1.30, 1.31, 1.33, 1.35, 1.38, 1.40, 1.45])]
+    + [("Admin 1", 1.42), ("Admin 2", 1.50), ("Admin 3", 1.62),
+       ("Logistics 1", 1.48), ("Logistics 2", 1.55), ("Laura (sales)", 1.85), ("Diego (sales)", 1.95),
+       ("Plant supervisor", 2.30), ("Sales manager", 4.50), ("Marta (owner)", 14.00)],
+    columns=["quien", "sueldo"],
+)
+media_s, mediana_s = plantilla.sueldo.mean(), plantilla.sueldo.median()
+debajo_s = int((plantilla.sueldo < media_s).sum())
+assert round(media_s, 1) == 2.1 and round(mediana_s, 2) == 1.39 and debajo_s == 21
+```
+
+:::: {.diapo}
+
+::: {.gancho}
+[Dulce Dato, March wage talks · made up]{.medio}
+[Wages don't stretch far enough]{.titular}
+
+The workers' representative asks Marta for a raise: he says that with what they earn they can't make it to the end of the month. Marta doesn't want to give more than prices went up, and builds her answer with the company's payroll spreadsheet.
+:::
+
+::::
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="Marta's answer"}
+[Marta's meeting with the workers' representative · made up]{.medio}
+[In this company the average salary is `{python} labo.coma(media_s, 1)` million pesos. You can't complain.]{.titular}
+
+Marta did the maths right: she added up Dulce Dato's 24 salaries and divided by 24.
+:::
+
+::: {.adivina data-respuesta="1390000" data-min="0" data-max="3000000" data-paso="10000" data-inicial="2100000" data-formato="$"}
+If you line up the 24 people from lowest to highest salary, how much does the one in the middle earn?
+
+::: {.respuesta}
+**About \$`{python} labo.coma(mediana_s * 1e6, 0)`**, a third less than the "average". Of the 24 people, `{python} debajo_s` earn less than the average. What pulls it up is the sales manager's salary (4.5 million) and, above all, what Marta takes out: 14 million a month. The value in the middle is called the **median**, and it's what a typical Dulce Dato employee earns.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+"Average" can mean several things. The **mean** adds everything up and divides. The **median** is the value in the middle. When the distribution is skewed (wages, incomes, wealth, house prices), a few huge values drag the mean up. "The average salary went up" can be true even if nothing changed for most people, if the one who got the raise was the owner. It's the old joke: if Messi walks into this classroom, on average we're all millionaires.
+
+In Argentina, as almost everywhere, mean income sits above the median, so if you want to show that "we're doing fine", the mean suits you. To know what happens to a typical person, look at the median.
+
+::::
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+Each bar is a person at Dulce Dato. Move what Marta pays herself and watch what happens to the mean and the median.
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("promedio", [{"quien": q, "sueldo": round(s * 1e6)} for q, s in plantilla.itertuples(index=False)], duenia="Marta (owner)", figura=dict(
+    tema="The average", titulo=f"{debajo_s} of Dulce Dato's 24 people earn less than the «average salary»",
+    bajada="Monthly salary of each person in the company, in millions of pesos, with the mean and the median.",
+    fuente="made-up data."))
+```
+
+::: {.desafio}
+How much does Marta have to pay herself for the "average salary" to reach 3 million? How much does the median change in the meantime?
+:::
+
+::::
+
+::: {.receta}
+```{python}
+import numpy as np
+
+salaries = np.array([1.18, 1.20, 1.22, 1.24, 1.25, 1.26, 1.28, 1.30, 1.31, 1.33, 1.35, 1.38, 1.40, 1.45,  # line workers
+                     1.42, 1.50, 1.62, 1.48, 1.55, 1.85, 1.95, 2.30,                                    # the rest of the staff
+                     4.50, 14.00])                                                                       # manager and owner
+print(f"mean: {salaries.mean():.2f} | median: {np.median(salaries):.2f}   (millions of pesos)")
+print("earn less than the mean:", (salaries < salaries.mean()).sum(), "of", len(salaries))          # <1>
+
+without_owner = salaries[:-1]
+print(f"without the owner -> mean: {without_owner.mean():.2f} | median: {np.median(without_owner):.2f}")    # <2>
+```
+1. With skewed data, most people end up below the mean.
+2. A single extreme value moves the mean a lot and the median hardly at all.
+:::
+
+::: {.antidoto data-truco="Averages" data-pregunta="Is it the mean or the median? Is the distribution skewed?"}
+**Ask which average it is.** With skewed data (wages, incomes, wealth, prices), the ones at the top drag the mean up, and the median tells you what happens to the person in the middle.
+:::
+
+## 6 · Scary percentages {#porcentajes}
+
+### Did it rise 5% or 100%?
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Two newspapers, the same figure · made up]{.medio}
+[School dropout rose 5%]{.titular}
+[School dropout doubled]{.titular}
+
+In some country, the share of kids who drop out of secondary school went from 5% to 10% in one year.
+:::
+
+::: {.pregunta data-correcta="3"}
+How much did dropout rise?
+
+- 5 percentage points
+- 100%
+- Both, depending on how you say it
+
+::: {.respuesta}
+**Both are true.** The rate went up **5 percentage points**, from 5% to 10%, and the number of kids dropping out doubled, which means it rose **100%**. What's wrong is saying "it rose 5%": it mixes up points with percent and, on top of that, makes it sound small. Which of the two headlines better describes what happened? Let's discuss.
+:::
+:::
+
+::::
+
+### Relative versus absolute
+
+:::: {.diapo .dos}
+
+::: {.lado}
+
+When the base is tiny, the percentage is even scarier. This case is real.
+
+::: {.gancho}
+[United Kingdom, October 1995]{.medio}
+[Official warning: third-generation contraceptive pills double the risk of thrombosis]{.titular}
+:::
+
+:::
+
+::: {.pregunta data-correcta="3"}
+If you were taking that pill, what would you do?
+
+- Stop right away
+- See the doctor but keep taking it
+- Before deciding, ask: double of what?
+
+::: {.respuesta}
+**Double of what?** With the old pill, 1 in 7,000 women had a thrombosis. With the new one, 2 in 7,000. It's true that the risk doubled (+100%), but the absolute increase was 1 case per 7,000 women. Many women stopped taking the pill overnight. An estimated 13,000 extra abortions followed the next year in England and Wales, and pregnancy carries a higher risk of thrombosis than any pill.
+:::
+:::
+
+::::
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("riesgo", total=7000, antes=1, despues=2, figura=dict(
+    tema="Relative risk", titulo="«Doubles the risk» can mean one more case in 7,000",
+    bajada="Each little square is a woman taking the pill; the marked ones had a thrombosis.",
+    fuente="warning by the UK Committee on Safety of Medicines (1995). Illustration with 7,000 cases."))
+```
+
+"Doubles the risk", "halves it", "+100%": **relative risks** sound huge when the baseline risk is tiny. To decide you need the **absolute risk**: how many cases per 1,000 or per 10,000 people.
+
+::::
+
+### The small business's numbers
+
+:::: {.diapo}
+
+::: {.pregunta data-correcta="2" data-kicker="Quick question"}
+In January, Dulce Dato's sales fell 50%. In February they rose 50%. Are they back where they were?
+
+- Yes
+- No: they're 25% lower
+- No: they're 25% higher
+
+::: {.respuesta}
+**They're 25% lower.** If they sold 100, they dropped to 50. And 50% of 50 is 25: they climbed back to 75. Each percentage is calculated on a different base. Same with margins: an alfajor that costs \$1,000 and sells for \$1,500 leaves 50% **on cost** (the *markup*) and 33% **on price** (the margin). If a supplier tells you "I'll give you 50%", ask: 50% of what?
+:::
+:::
+
+::::
+
+### ⭐ Nominal versus real
+
+```{python}
+#| include: false
+d_real = pd.DataFrame({"salarios": sal, "ipc": ipc_reg["nacional"]}).dropna()["2023-11-01":]
+nominal_x = d_real.salarios.iloc[-1] / d_real.salarios.iloc[0]
+ipc_x = d_real.ipc.iloc[-1] / d_real.ipc.iloc[0]
+real_fin = 100 * nominal_x / ipc_x
+mes_fin = labo.mes(d_real.index[-1])
+```
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Made-up headline · real INDEC data]{.medio}
+[Registered wages are up `{python} labo.coma(100 * (nominal_x - 1), 0)`% since November 2023]{.titular}
+:::
+
+::: {.pregunta data-correcta="3"}
+Can workers buy more stuff with their wages today than in November 2023?
+
+- Yes, much more
+- A little more
+- You can't tell from that figure
+
+::: {.respuesta}
+**From that figure, you can't tell.** You have to compare it with how much prices went up. Over the same period the CPI multiplied by `{python} labo.coma(ipc_x, 2)` and wages by `{python} labo.coma(nominal_x, 2)`. Adjusted for inflation, the registered wage in `{python} mes_fin` buys `{python} labo.coma(100 - real_fin, 0)`% *less* than in November 2023.
+:::
+:::
+
+::::
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("real", [{"fecha": f.strftime("%Y-%m-%d"), "salarios": round(r.salarios, 3), "ipc": round(r.ipc, 3)} for f, r in d_real.iterrows()], figura=dict(
+    tema="Nominal versus real", titulo=f"In pesos, wages multiplied by {labo.coma(nominal_x, 1)}; adjusted for inflation, they buy {labo.coma(100 - real_fin, 0)}% less",
+    bajada="Nominal and real registered wage (deflated by the CPI), with November 2023 = 100.",
+    fuente="INDEC, wage index (registered employment) and CPI, via datos.gob.ar."))
+```
+
+With inflation, anything measured in pesos "goes up": wages, sales, tax revenue, the price of an alfajor. A **nominal** number doesn't say much until you compare it with prices; what matters is the **real** (deflated) one. If Dulce Dato's sales grew 40% in pesos in a year when prices rose 30%, they actually grew less than 8% (1.40 / 1.30 = 1.077).
+
+::::
+
+::: {.receta}
+::: {.panel-tabset}
+## Misleading
+
+```{python}
+#| fig-alt: "Misleading version: nominal wage indexed to 100, which almost quadruples."
+nominal = d_real.salarios / d_real.salarios.iloc[0] * 100
+fig, ax = plt.subplots()
+ax.plot(nominal.index, nominal)
+ax.set_title("Wages: they almost quadrupled!")               # <1>
+plt.show()
+```
+1. Pesos of each month: with prices up 4 times, a wage that multiplies by 4 tells you nothing.
+
+## Honest
+
+```{python}
+#| fig-alt: "Honest version: real wage indexed to 100, which falls to 84 and ends at 92."
+real = (d_real.salarios / d_real.ipc) / (d_real.salarios.iloc[0] / d_real.ipc.iloc[0]) * 100   # <1>
+fig, ax = plt.subplots()
+ax.plot(real.index, real, color="C2")
+ax.axhline(100, color="0.7", lw=1)
+ax.set_title("Real wage (Nov 2023 = 100)")
+plt.show()
+```
+1. Wage divided by the price level: how many "baskets" it buys.
+:::
+:::
+
+::: {.antidoto data-truco="Percentages" data-pregunta="Relative or absolute? Percent or points? Percent of what? Nominal or real?"}
+**Ask for the base.** "Double" of 1 in 7,000 is still tiny: ask for the absolute risk. Tell percent from percentage points apart and ask what each percentage is calculated on. And with inflation, any amount in pesos has to come deflated.
+:::
+
+## 7 · The machine that's right 99% of the time {#tasa-base}
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Dulce Dato's new machine · made up]{.medio}
+[Our defect detector is 99% accurate]{.titular}
+
+Marta bought a machine that checks every alfajor and throws out the defective ones: broken, badly coated, missing the dulce de leche. 1 in 100 comes out defective. The machine rejects 99% of the defective ones and lets 99% of the good ones through. An alfajor gets rejected.
+:::
+
+::: {.adivina data-respuesta="50" data-min="0" data-max="100" data-paso="1" data-inicial="90" data-formato="%"}
+What's the probability that it's actually defective?
+
+::: {.respuesta}
+**50%.** Picture 1,000 alfajores. 10 are defective and the machine rejects almost all of them: 10 fair rejections. But of the 990 good ones, 1% get rejected too: another 10. Of the 20 rejected, half were fine. When the defect is rare, even a great machine throws away loads of perfectly good alfajores.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+Mixing up two probabilities that sound alike:
+
+- P(rejected | defective): how well the machine detects. That's the 99% in the brochure.
+- P(defective | rejected): what Marta cares about.
+
+To go from one to the other you need the **base rate**: how common the defect is before you look at any alfajor. It's the same problem as a medical test that's "99% accurate" for a rare disease, or an anti-fraud system that blocks card payments. Forgetting about it is called the **base rate fallacy**.
+
+In court it's called the **prosecutor's fallacy**: confusing "what's the chance that an innocent person matches the evidence" with "what's the chance that this defendant is innocent". With that mistake, in England in 1999, Sally Clark was convicted of the death of her two babies on a "1 in 73 million" figure. She was freed in 2003.
+
+::::
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("tasa-base", prevalencia=1.0, sensibilidad=99.0, especificidad=99.0, textos={
+    "rotulos": ["Alfajores that come out defective", "The machine rejects the defective ones", "The machine lets the good ones through"],
+    "grupos": ["Defective, rejected", "Good, rejected (false alarm)", "Defective that get through", "Good that get through"],
+    "kpi": "If the machine rejects one, chance that it's defective",
+    "cuenta": "Out of 1,000 alfajores: the machine rejects {pos} and only {vp} of them are defective.",
+    "aria": "A thousand alfajores by what the machine did",
+}, figura=dict(
+    tema="Base rate", titulo="If the defect is rare, half the rejected alfajores were fine",
+    bajada="1,000 alfajores by what the quality-control machine did. Move the defect rate and the accuracy.",
+    fuente="made-up data."))
+```
+
+::: {.desafio}
+With the machine at 99/99, how common does the defect need to be for a rejected alfajor to have a 90% chance of being defective?
+:::
+
+::::
+
+::: {.receta}
+```{python}
+def prob_defective_if_rejected(defect_rate, detects, lets_through):
+    fair = defect_rate * detects                                  # <1>
+    false_alarms = (1 - defect_rate) * (1 - lets_through)         # <2>
+    return fair / (fair + false_alarms)                           # <3>
+
+for defect in [0.001, 0.01, 0.1, 0.3]:
+    print(f"defect {defect:>5.1%}  ->  P(defective | rejected) = {prob_defective_if_rejected(defect, 0.99, 0.99):.1%}")
+```
+1. Defective alfajores that the machine rejects.
+2. Good alfajores that it rejects anyway (false alarms).
+3. Bayes' theorem: of all the rejected ones, what share was defective.
+:::
+
+::: {.antidoto data-truco="Base rate" data-pregunta="How common was this before looking at the evidence?"}
+**Ask for the base rate.** "99% accurate" says nothing until you know how common the thing you're looking for is. And don't confuse P(evidence | innocent) with P(innocent | evidence).
+:::
+
+## 8 · Together they say one thing, apart another {#simpson}
+
+```{python}
+#| include: false
+# Visits and closed sales by Dulce Dato's two salespeople in September (made up)
+visitas = pd.DataFrame({
+    "cat": ["Kiosks", "Grocery stores", "Supermarkets"],
+    "a_n": [120, 60, 20], "a_si": [90, 33, 3],      # Diego
+    "b_n": [20, 60, 120], "b_si": [16, 36, 24],     # Laura
+})
+tasa_diego = 100 * visitas.a_si.sum() / visitas.a_n.sum()
+tasa_laura = 100 * visitas.b_si.sum() / visitas.b_n.sum()
+```
+
+:::: {.diapo}
+
+::: {.gancho}
+[Dulce Dato, end of September · made up]{.medio}
+[A prize for the best salesperson]{.titular}
+
+Dulce Dato has two salespeople, Diego and Laura, who visit kiosks, grocery stores and supermarkets. This month Marta wants to reward whoever sells best, and asks the sales manager to compare them: what share of their visits end in a sale.
+:::
+
+::::
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="The comparison"}
+[The sales manager's spreadsheet · made up]{.medio}
+[Diego closes `{python} labo.coma(tasa_diego, 0)`% of his visits and Laura, `{python} labo.coma(tasa_laura, 0)`%. The best salesperson prize goes to Diego.]{.titular}
+:::
+
+::: {.pregunta data-correcta="3"}
+Would you give Diego the prize?
+
+- Yes, it's obvious
+- No: it's chance
+- It depends on which customers each one visited
+
+::: {.respuesta}
+**It depends on which customers each one visited.** If you split them by type of customer, Laura closes more sales than Diego **in all three**: kiosks, grocery stores and supermarkets. How can that be? Diego got almost all kiosks, where selling is easy. Laura got the supermarkets, where any salesperson closes few sales.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+It's **Simpson's paradox**: a trend that shows up in every group reverses (or disappears) when you pool the groups. It happens when there's a third variable (here, which customers each one got) related to the other two. The classic example is exercise and cholesterol. Looking at everyone together, it seems that people who exercise more have more cholesterol; splitting by age, within each group the opposite happens. Age drives both: older people exercise more and also have more cholesterol.
+
+```{=html}
+<figure class="imagen-clase">
+  <img src="assets/simpson-ejercicio.png" width="898" height="312" alt="The same scatter of exercise and cholesterol drawn twice. All together, the line goes up. Split by age, from 10 to 50 years old, within each group the line goes down.">
+</figure>
+```
+
+A real case: in the autumn of 1973, the University of California, Berkeley admitted 44% of the men and only 35% of the women who applied to graduate school. Was it discriminating? A team of statisticians (Bickel, Hammel and O'Connell, 1975) went department by department: in most of them, women got in at the same or a **higher** rate than men. They applied more to the most competitive departments, where few people of either sex got in.
+
+::::
+
+### Your turn
+
+:::: {.diapo}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("simpson", visitas.to_dict("records"), nombres=["Diego", "Laura"], textos={
+    "medida": "Share of visits that end in a sale",
+    "intentos": "visits", "exitos": "sales", "categoria": "Type of customer",
+    "total": "{a} closes {ta} of his visits and {b}, {tb}. It looks like {a} sells better.",
+    "porcat": "In {k} of {n} types of customer, {b} closes more than {a}. The size of each dot is the number of visits: {b} got the hard customers.",
+}, figura=dict(
+    tema="Simpson's paradox", titulo="Laura closes more sales than Diego with every type of customer, but loses on the total",
+    bajada="Share of visits that end in a sale, by salesperson, in September.",
+    fuente="made-up data."))
+```
+
+::::
+
+::: {.receta}
+```{python}
+import pandas as pd
+
+visits = pd.DataFrame({
+    "customer": ["Kiosks", "Grocery stores", "Supermarkets"],
+    "diego_visits": [120, 60, 20], "diego_sales": [90, 33, 3],
+    "laura_visits": [20, 60, 120], "laura_sales": [16, 36, 24],
+})
+total_diego = visits.diego_sales.sum() / visits.diego_visits.sum()      # <1>
+total_laura = visits.laura_sales.sum() / visits.laura_visits.sum()
+print(f"All together: Diego {total_diego:.0%}, Laura {total_laura:.0%}")
+
+visits["diego"] = visits.diego_sales / visits.diego_visits
+visits["laura"] = visits.laura_sales / visits.laura_visits
+print(visits[["customer", "diego", "laura"]].round(2))                       # <2>
+```
+1. All together: Diego wins.
+2. By type of customer: Laura wins in all three.
+:::
+
+::: {.antidoto data-truco="Simpson" data-pregunta="Does the conclusion change if I split by group?"}
+**Ask for the data by group.** When a total compares groups that are very different inside, the conclusion can flip once you split them. Ask what third variable might be mixing everything up.
+:::
+
+## 9 · Correlation is not causation {#correlacion}
+
+```{python}
+#| include: false
+vigen = pd.DataFrame({
+    "anio": range(2006, 2013),
+    "aire": [0, 0.273973, 0, 0, 0, 0, 0.550964],   # % of days with "unhealthy" air in Gainesville, Florida (EPA)
+    "goles": [2, 6, 2, 3, 2, 4, 12],                # Messi's goals for Argentina (Wikipedia)
+})
+r_vigen = vigen.aire.corr(vigen.goles)
+```
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Spurious Correlations, by Tyler Vigen (CC BY 4.0)]{.medio}
+[Messi's goals for Argentina and air pollution in Gainesville, Florida]{.titular}
+
+```{python}
+#| echo: false
+#| fig-alt: "Two lines going up and down together between 2006 and 2012: Messi's goals and days with polluted air in Gainesville."
+fig, ax = plt.subplots(figsize=(7, 3))
+ax.plot(vigen.anio, vigen.goles, color=AZUL, marker="o", label="Messi's goals for Argentina")
+ax2 = ax.twinx()
+ax2.plot(vigen.anio, vigen.aire, color=DORADO, marker="o", label="Days with unhealthy air in Gainesville (%)")
+ax2.grid(False); ax2.spines["right"].set_visible(True)
+ax2.yaxis.set_major_formatter(lambda y, _: labo.coma(y, 1) + "%")
+fig.legend(loc="upper left", bbox_to_anchor=(0.08, 0.98), fontsize=9)
+plt.show()
+```
+:::
+
+::: {.adivina data-respuesta="0.97" data-min="-1" data-max="1" data-paso="0.01" data-inicial="0" data-formato="r"}
+What's the correlation between the two series?
+
+::: {.respuesta}
+**r = `{python} labo.coma(r_vigen, 2)`.** Almost perfect, and obviously there's no relationship at all between the two. It's only 7 years, and the "pollution" is one or two bad days a year. With so few points, if you cross thousands of series, some always line up, and Vigen crossed more than 25,000. (The chart also has two axes. We'll come back to that in module 15.)
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+Two things moving together doesn't mean one causes the other. There are at least four alternative explanations:
+
+1. **A third cause.** At Dulce Dato, the months with the most advertising spend are the months with the most sales. Does advertising work? Maybe. But Marta advertises more in winter, which is when people buy the most alfajores: the cold drives both.
+2. **Reverse causation.** Kiosks with a Dulce Dato display stand sell more alfajores. Does the stand drive sales? It might be the other way round: the salespeople leave the stands at kiosks that already sell a lot.
+3. **Pure chance.** If you search among thousands of series, some will line up (Messi and Gainesville).
+4. **Trends.** Two series that grow over time will be correlated even if they have nothing to do with each other: Dulce Dato's sales in pesos and the dollar go up together because both are dragged along by inflation. This is called **spurious regression**.
+
+::::
+
+:::: {.diapo}
+
+And a fifth one, a favourite of managers and election campaigns: **giving the credit to whoever was there**. "We changed the wrapper and sales went up 30%": it was May, and the cold weather was starting (in Argentina, winter comes in June). Something happening *after* doesn't mean it happened *because of it*.
+
+::: {.guino}
+**A wink, in case you're curious.** Going from "they move together" to "one causes the other" is a whole discipline: **causal inference**. In economics it changed the way research is done over the last thirty years, with natural experiments, differences-in-differences, instrumental variables and regression discontinuity. It's called the *credibility revolution*, and it won David Card, Joshua Angrist and Guido Imbens the 2021 Nobel Prize. Personally, it's the field I like the most and the one I want to specialise in. To get started: [causal inference](https://en.wikipedia.org/wiki/Causal_inference) and the [credibility revolution](https://en.wikipedia.org/wiki/Credibility_revolution) on Wikipedia, and two books that are free online: [*Causal Inference: The Mixtape*](https://mixtape.scunning.com/) and [*The Effect*](https://theeffectbook.net/).
+:::
+
+::::
+
+### Your turn: make your own spurious correlation
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("espurias", largo=30, figura=dict(
+    tema="Correlation", titulo="Two series that have nothing to do with each other can move the same way",
+    bajada="Two random series, independent of each other, and the correlation of 1,000 pairs like that.",
+    fuente="simulation."))
+```
+
+::: {.desafio}
+Generate 10 pairs of random walks: how many have |r| above 0.5? Now switch to pure noise. What changed?
+:::
+
+::::
+
+::: {.receta}
+```{python}
+import numpy as np
+
+rng = np.random.default_rng(42)
+r_walks, r_noise = [], []
+for _ in range(1000):
+    a, b = rng.normal(size=(2, 30))
+    r_noise.append(np.corrcoef(a, b)[0, 1])                        # <1>
+    r_walks.append(np.corrcoef(a.cumsum(), b.cumsum())[0, 1])      # <2>
+
+print("pairs with |r| > 0.5 (noise):  ", np.mean(np.abs(r_noise) > 0.5))
+print("pairs with |r| > 0.5 (walks):  ", np.mean(np.abs(r_walks) > 0.5))
+```
+1. Pure noise: two unrelated series almost never go above |r| = 0.5.
+2. Random walks (cumulative sum of the noise): series that are just as independent, but they wander. Almost 4 in 10 go past |r| = 0.5.
+:::
+
+::: {.antidoto data-truco="Correlations" data-pregunta="Is there a third cause? Could it be the other way round? How many things did they try? Do both have a trend?"}
+**When you see a correlation, look for another explanation.** A third cause, reverse causation, chance or shared trends. And be wary of correlations "found" among thousands of series.
+:::
+
+# Act III · Lying with charts {.unnumbered}
+
+::: {.acto-banda .column-screen .acto-3}
+::: {.acto-interior}
+[Act III · What gets seen]{.acto-pill}
+
+Last step: the data has been chosen and calculated, and someone draws it. These are the easiest tricks to pull off and also the easiest to catch, if you know where to look.
+:::
+:::
+
+## 10 · The axis that doesn't start at zero {#eje-y}
+
+```{python}
+#| include: false
+# Average rating customers give five alfajor brands, from 1 to 5 stars (made up)
+calif = pd.DataFrame({"nombre": ["Dulce Dato", "Brand A", "Brand B", "Brand C", "Brand D"],
+                      "valor": [4.7, 4.5, 4.4, 4.6, 4.5]})
+```
+
+:::: {.diapo}
+
+::: {.gancho}
+[Dulce Dato, summer campaign · made up]{.medio}
+[We want to be the favourite]{.titular}
+
+Marta hires an agency for an Instagram campaign. She gives them a survey in which customers rate five alfajor brands from 1 to 5 stars, and Dulce Dato came out on top. The agency comes back with this ad.
+:::
+
+::::
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="The ad"}
+[Dulce Dato ad on Instagram · made up]{.medio}
+[The alfajor customers love most]{.titular}
+
+```{python}
+#| echo: false
+#| fig-alt: "Bars with the ratings of five alfajor brands, with the Y axis starting at 4.3 stars: Dulce Dato looks four times taller than Brand B."
+fig, ax = plt.subplots(figsize=(7, 3.2))
+colores = [AZUL if m in ("Dulce Dato", "Brand B") else GRIS for m in calif.nombre]
+ax.bar(calif.nombre, calif.valor, color=colores, width=0.55)
+ax.set_ylim(4.3, 4.75)
+ax.yaxis.set_major_formatter(lambda y, _: labo.coma(y, 2))
+ax.set_title("Customer rating (stars)", loc="left")
+plt.show()
+```
+:::
+
+::: {.pregunta data-correcta="1"}
+Look at Dulce Dato's bar and Brand B's. How much better rated is Dulce Dato?
+
+- Almost the same
+- 50% more
+- Twice as much
+- Four times as much
+
+::: {.respuesta}
+**Almost the same.** It's 4.7 stars against 4.4, 7% more. The trick is in the vertical axis, which starts at 4.3: each bar only shows what sticks out above 4.3, and there 0.4 looks like four times 0.1.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+In a bar chart, **the height is the data**. If the axis doesn't start at zero, you cut the feet off every bar equally and small differences look huge. Edward Tufte put a number on the exaggeration, the *lie factor*:
+
+$$
+\text{lie factor} = \frac{\text{size of the effect in the chart}}{\text{size of the effect in the data}}
+$$
+
+An honest chart gives 1. With bars that start at $y_0$, comparing a bar $A$ with a bar $B$ gives a lie factor of $B/(B-y_0)$: the closer the floor is to the shorter bar, the more the difference gets inflated.
+
+::::
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+Move the slider and watch the *lie factor*. It starts at the ad's version.
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("eje-y", calif.to_dict("records"), comparar=["Dulce Dato", "Brand B"], y0=4.3,
+          eje="Customer rating (stars)", sufijo=" ★", columna="Brand", figura=dict(
+              tema="Y axis", titulo="With the axis starting at 4.3, a 7% difference looks like 300%",
+              bajada="Customers' average rating of five alfajor brands, from 1 to 5 stars.",
+              fuente="made-up data."))
+```
+
+::: {.desafio}
+Who can get the highest *lie factor*? And from what number does the chart **look** fishy?
+:::
+
+::::
+
+:::: {.diapo .frase}
+
+**Careful, it isn't always a trick.** In a **line** chart what matters is the shape of the curve, not the height: there, zooming in can be the honest choice. If you plot the temperature of someone with a fever starting from 0 degrees, 36 and 39 look the same, and they aren't. What you have to ask is whether the difference the zoom magnifies really matters. And the crudest version of the trick is simply **not putting numbers on the axis**.
+
+::::
+
+::: {.receta}
+::: {.panel-tabset}
+## Misleading
+
+```{python}
+#| fig-alt: "Misleading version: bars with the axis starting at 4.3 stars."
+import matplotlib.pyplot as plt
+
+brands = ["Dulce Dato", "Brand A", "Brand B", "Brand C", "Brand D"]
+stars = [4.7, 4.5, 4.4, 4.6, 4.5]          # customers' average rating (made up)
+
+fig, ax = plt.subplots()
+ax.bar(brands, stars)
+ax.set_ylim(4.3, 4.75)                       # <1>
+plt.show()
+```
+1. Here's the trick: the axis starts at 4.3. The bars only show what sticks out above it.
+
+## Honest
+
+```{python}
+#| fig-alt: "Honest version: the same bars with the axis starting at zero."
+fig, ax = plt.subplots()
+ax.bar(brands, stars)
+ax.set_ylim(0, 5)                            # <1>
+ax.set_title("Customer rating (1 to 5 stars)")
+plt.show()
+```
+1. The bars start at zero: height is proportional to the data again.
+:::
+:::
+
+::: {.antidoto data-truco="Truncated Y axis" data-pregunta="Where does the axis start? If it's bars, does it start at zero?"}
+**Check where the axis starts.** In bars, the height *is* the data: they must start at zero. In lines you can zoom in, as long as the difference being magnified really matters. And if the axis has no numbers, be suspicious.
+:::
+
+## 11 · What accumulates always goes up {#acumulados}
+
+```{python}
+#| include: false
+# Dulce Dato's sales in 2026, in thousands of alfajores per month (made up). In April they lost a supermarket chain.
+ventas26 = pd.DataFrame({"fecha": pd.date_range("2026-01-01", "2026-09-01", freq="MS"),
+                         "mensual": [480, 465, 470, 410, 395, 390, 385, 360, 345]})
+ventas26["acumulada"] = ventas26.mensual.cumsum()
+acum26 = ventas26.acumulada.iloc[-1] / 1000
+caida26 = 100 * (1 - ventas26.mensual.iloc[-1] / ventas26.mensual.iloc[0])
+# Inflation in 2024 (INDEC), for the economics example
+nivel24 = ipc_reg["nacional"]
+infl24 = pd.DataFrame({"mensual": (nivel24.pct_change() * 100)["2024"],
+                       "acumulada": (nivel24["2024"] / nivel24["2023-12-01"] - 1) * 100})
+```
+
+:::: {.diapo}
+
+::: {.gancho}
+[Dulce Dato, October 2026 · made up]{.medio}
+[How's the year going?]{.titular}
+
+The bank has to decide whether to renew a loan to Dulce Dato. Marta asks the sales manager for a summary of 2026 sales for the meeting, and the manager puts together a presentation with a single chart.
+:::
+
+::::
+
+:::: {.diapo .dos}
+
+::: {.gancho data-kicker="The presentation"}
+[The sales manager's presentation · made up]{.medio}
+[In 2026 we've already sold `{python} labo.coma(acum26, 1)` million alfajores: sales keep on growing]{.titular}
+
+```{python}
+#| echo: false
+#| fig-alt: "Area of Dulce Dato's cumulative sales in 2026, rising every month from 480 thousand to 3.7 million alfajores."
+fig, ax = plt.subplots(figsize=(7, 3))
+ax.fill_between(ventas26.fecha, ventas26.acumulada, color=AZUL, alpha=0.1, lw=0)
+ax.plot(ventas26.fecha, ventas26.acumulada, color=AZUL)
+for i in (0, len(ventas26) - 1):
+    f, v = ventas26.fecha.iloc[i], ventas26.acumulada.iloc[i]
+    ax.annotate(labo.coma(v, 0) + " thousand" if v < 1000 else labo.coma(v / 1000, 1) + " million", (f, v),
+                textcoords="offset points", xytext=(0, 8), ha="center", fontweight=600)
+ax.set_ylim(0, 4300)
+ax.yaxis.set_major_formatter(lambda y, _: labo.coma(y, 0))
+ax.set_xticks(ventas26.fecha, [labo.mes(f, False) for f in ventas26.fecha])
+ax.set_title("Cumulative sales in 2026 (thousands of alfajores)", loc="left")
+plt.show()
+```
+:::
+
+::: {.pregunta data-correcta="2"}
+According to this chart, during 2026 Dulce Dato's sales…
+
+- Grew
+- Fell
+- Held steady
+
+::: {.respuesta}
+**They fell quite a bit.** The chart shows *cumulative* sales, everything sold since January, and a cumulative total can only go up (or, at most, stay flat). What matters is *how fast* it goes up. In January they sold 480 thousand alfajores and in September 345 thousand, `{python} labo.coma(caida26, 0)`% less. In April Dulce Dato lost its best customer, a supermarket chain, and you can't tell from the manager's chart.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+Total cases of a disease, accumulated debt, registered users, customers "since we opened", year-to-date sales: every total that keeps adding up **can only grow**. That's why they're useful for making something look like it's getting worse (or like your company is taking off). To know what's going on you have to look at how much it changes **in each period**.
+
+Inflation works the same way. In 2024 cumulative inflation "kept climbing": from `{python} labo.coma(infl24.acumulada.iloc[0], 1)`% in January to `{python} labo.coma(infl24.acumulada.iloc[-1], 1)`% in December. Meanwhile, monthly inflation fell from `{python} labo.coma(infl24.mensual.iloc[0], 1)`% to `{python} labo.coma(infl24.mensual.iloc[-1], 1)`%. Both are true, but the one that tells you where prices were heading is the monthly one. (In calculus terms, the height of the cumulative curve is the integral, and what matters is the derivative: **the slope**.)
+
+::::
+
+### Your turn
+
+:::: {.diapo}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("acumulado", [
+    {"fecha": f.strftime("%Y-%m-%d"), "mensual": int(m), "acumulada": int(a)}
+    for f, m, a in ventas26[["fecha", "mensual", "acumulada"]].itertuples(index=False)
+], anio="2026", formato="miles",
+   ejes={"acumulada": "Year-to-date sales (thousands of alfajores)", "mensual": "Sales in the month (thousands of alfajores)"},
+   titulares={"acumulada": "«Dulce Dato keeps on growing: it has already sold {a1} alfajores in 2026»",
+              "mensual": "«Dulce Dato's sales fell all year: from {m0} alfajores in January to {m1} in September»"},
+   figura=dict(tema="Cumulative totals", titulo="Cumulative sales go up every month, even though each month sells less",
+               bajada="Dulce Dato's sales in 2026, in thousands of alfajores: year-to-date or month by month.",
+               fuente="made-up data."))
+```
+
+::::
+
+::: {.receta}
+::: {.panel-tabset}
+## Misleading
+
+```{python}
+#| fig-alt: "Misleading version: area of cumulative sales."
+import pandas as pd
+import matplotlib.pyplot as plt
+
+months = pd.date_range("2026-01-01", "2026-09-01", freq="MS")
+sales = pd.Series([480, 465, 470, 410, 395, 390, 385, 360, 345], index=months)   # thousands of alfajores per month
+
+cumulative = sales.cumsum()                                            # <1>
+fig, ax = plt.subplots()
+ax.fill_between(cumulative.index, cumulative)
+ax.set_title("2026 sales: they keep on growing!")
+plt.show()
+```
+1. The trick: `cumsum()` adds up everything before. A cumulative total never goes down.
+
+## Honest
+
+```{python}
+#| fig-alt: "Honest version: bars with each month's sales, falling from April."
+fig, ax = plt.subplots()
+ax.bar(sales.index, sales, width=20)                                   # <1>
+ax.set_title("Sales in each month of 2026 (thousands of alfajores)")
+plt.show()
+```
+1. What was sold in each month: that's where you see the drop from April.
+:::
+:::
+
+::: {.antidoto data-truco="Cumulative totals" data-pregunta="Is it a running total or what happens in each period?"}
+**Ask whether it's cumulative.** A running total only goes up. To know whether something is getting better or worse, look at how much it changes in each period, that is, the slope.
+:::
+
+## 12 · Save the pie for dessert {#tortas}
+
+```{python}
+#| include: false
+# How Dulce Dato's sales were split among its five flavours (% of units, made up)
+sabores = ["Dulce de leche", "Dark chocolate", "White chocolate", "Cornflour", "Berries"]
+torta_2025 = [17, 18, 20, 22, 23]
+torta_2026 = [23, 22, 20, 18, 17]
+```
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Dulce Dato's sales report · made up]{.medio}
+[Which flavours sell the most? This is how sales were split in 2025 and in 2026]{.titular}
+
+```{python}
+#| echo: false
+#| fig-alt: "Two almost identical pie charts with five slices each."
+fig, ejes = plt.subplots(1, 2, figsize=(7, 3.2))
+for ax, valores, anio in [(ejes[0], torta_2025, "2025"), (ejes[1], torta_2026, "2026")]:
+    ax.pie(valores, colors=labo.SERIES, startangle=90, counterclock=False,
+           wedgeprops={"linewidth": 2, "edgecolor": labo.PAPEL})
+    ax.set_title(anio, loc="center", fontsize=13)
+fig.legend(sabores, loc="lower center", ncol=3, fontsize=9, bbox_to_anchor=(0.5, -0.12))
+plt.show()
+```
+:::
+
+::: {.pregunta data-correcta="3"}
+What changed from one year to the next?
+
+- Almost nothing
+- A bit more berries got sold
+- The whole ranking flipped
+
+::: {.respuesta}
+**The whole ranking flipped.** In 2025 the best seller was berries (23%) and the worst, dulce de leche (17%). In 2026, exactly the other way round. In the pie you can barely tell, and in bars it jumps out at you. And it's exactly what Marta needs to know to decide which flavour to make more of.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+More than lying, the pie **hides**. The eye is very good at comparing lengths along a common baseline (bars) and rather bad at angles and areas (slices), so when the slices are similar, or many, the pie turns into a guessing game.
+
+When is a pie chart useful? With two or three clearly different slices and **with the percentages written on**. In any other case, sorted bars. And a pie has to add up to 100%: if the survey let people tick several answers ("why do you choose us?"), the parts add up to more and no pie is possible.
+
+::::
+
+### Your turn
+
+:::: {.diapo}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("tortas", [{"titulo": "Sales 2025", "valores": torta_2025}, {"titulo": "Sales 2026", "valores": torta_2026}], categorias=sabores, columna="Flavour", figura=dict(
+    tema="Pie charts", titulo="In a pie, the flavour ranking looks the same; in bars you see it flipped",
+    bajada="Each flavour's share of Dulce Dato's sales (% of units), 2025 and 2026.",
+    fuente="made-up data."))
+```
+
+::::
+
+### And what if it's in 3D on top of that?
+
+```{python}
+#| include: false
+mercado = pd.DataFrame({"nombre": ["Dulce Dato", "Brand A", "Brand B", "Brand C"], "valor": [42, 42, 11, 5]})
+torta3d_gancho = labo.torta_3d_svg(mercado.valor, [labo.AZUL, labo.LADRILLO, labo.VERDE, labo.DORADO],
+                                   etiqueta="3D pie of four brands: the blue slice, at the front, looks much bigger than the terracotta one, at the back.")
+```
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[An advertising agency's presentation · made up]{.medio}
+[Dulce Dato, alfajor leader in Greater Buenos Aires]{.titular}
+
+The agency shows Marta each brand's market share, in a 3D pie. Dulce Dato is the blue one.
+
+```{python}
+#| echo: false
+#| output: asis
+print(torta3d_gancho)
+print('<div class="leyenda">' + "".join(f'<span class="ley-item"><i style="background:{c}"></i>{n}</span>'
+      for n, c in zip(mercado.nombre, [labo.AZUL, labo.LADRILLO, labo.VERDE, labo.DORADO])) + "</div>")
+```
+:::
+
+::: {.pregunta data-correcta="3"}
+Who sells more alfajores, Dulce Dato (blue) or Brand A (terracotta)?
+
+- Dulce Dato, by far
+- Brand A
+- They sell the same
+
+::: {.respuesta}
+**They sell the same: 42% each.** A 3D pie has a hidden camera looking at the pie from above and slightly to the side. Like in real life, what's closer looks bigger and what's far away, smaller. On top of that, you can see the side of the front slices, which adds painted surface. That's why the blue one looks like more than half the pie. And something else: the mustard one (5%) looks almost the same as the green one (11%), which is actually more than double.
+:::
+:::
+
+::::
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("torta-3d", mercado.to_dict("records"), giro=54, inclinacion=26, columna="Brand", figura=dict(
+    tema="3D pie charts", titulo="In 3D, a 42% slice can look more than twice as big as another 42% slice",
+    bajada="Market share of four brands in the Greater Buenos Aires alfajor market (%). The panel works out what share of the drawn pie each one takes up.",
+    fuente="made-up data."))
+```
+
+In 3D, the very thing the pie was supposed to show gets distorted: the size of each slice. Rotate it and watch how much each brand "seems" to have. At what camera angle does the illusion disappear?
+
+::::
+
+::: {.receta}
+::: {.panel-tabset}
+## Misleading
+
+```{python}
+#| fig-alt: "Misleading version: a pie with five similar slices."
+flavours = ["Dulce de leche", "Dark chocolate", "White chocolate", "Cornflour", "Berries"]
+sales = [23, 22, 20, 18, 17]                                   # % of units sold in 2026
+
+fig, ax = plt.subplots()
+ax.pie(sales, labels=flavours)                                 # <1>
+plt.show()
+```
+1. Five slices between 17% and 23%, with no numbers: impossible to compare.
+
+## Honest
+
+```{python}
+#| fig-alt: "Honest version: sorted horizontal bars with the percentages written on."
+order = sorted(zip(sales, flavours))                           # <1>
+fig, ax = plt.subplots()
+ax.barh([m for _, m in order], [v for v, _ in order])
+for i, (v, _) in enumerate(order):
+    ax.text(v + 0.3, i, f"{v}%", va="center")                  # <2>
+ax.set_title("Dulce Dato's sales by flavour (2026, % of units)")
+plt.show()
+```
+1. Horizontal bars sorted from smallest to largest: the ranking reads itself.
+2. With the numbers written on, there's nothing to guess.
+:::
+:::
+
+::: {.antidoto data-truco="Pie charts" data-pregunta="Can the slices be compared? Do they add up to 100%? Is it in 3D?"}
+**Turn the pie into bars in your head.** If the slices are similar or there are more than three, the pie hides the differences. And if the parts don't add up to 100%, someone probably counted multiple answers and a pie doesn't belong there.
+:::
+
+## 13 · Little drawings that grow squared {#pictogramas}
+
+```{python}
+#| include: false
+# Alfajores sold by Dulce Dato in a year, in millions (made up)
+vendidos_2020, vendidos_2025 = 2.5, 4.8
+k_alfajor = vendidos_2025 / vendidos_2020
+```
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[Dulce Dato's corporate brochure · made up]{.medio}
+[In five years we almost doubled our sales]{.titular}
+
+```{=html}
+<svg class="picto-gancho" viewBox="0 0 360 200" role="img" aria-label="Two alfajores: the 2025 one drawn almost twice as tall and twice as wide as the 2020 one.">
+  <defs>
+    <g id="alfajor-icono">
+      <path d="M1,10 L1,19 A19,7 0 0 0 39,19 L39,10 Z" fill="#5C3A21"/>
+      <path d="M1,13.5 A19,7 0 0 0 39,13.5 L39,16 A19,7 0 0 1 1,16 Z" fill="#BD871C"/>
+      <ellipse cx="20" cy="10" rx="19" ry="7" fill="#7A4B2A"/>
+      <ellipse cx="14" cy="8.2" rx="7" ry="2.2" fill="#96643C"/>
+    </g>
+  </defs>
+  <line x1="10" x2="350" y1="172" y2="172" stroke="#C9C4B6"/>
+  <use href="#alfajor-icono" transform="translate(40,125.2) scale(1.8)"/>
+  <use href="#alfajor-icono" transform="translate(170,82.1) scale(3.456)"/>
+  <text x="76" y="190" text-anchor="middle" font-size="12" fill="#5B6470">2020 · 2.5 million</text>
+  <text x="239" y="190" text-anchor="middle" font-size="12" fill="#5B6470">2025 · 4.8 million</text>
+</svg>
+```
+:::
+
+::: {.adivina data-respuesta="3.7" data-min="1" data-max="5" data-paso="0.1" data-inicial="2" data-formato="x"}
+Dulce Dato went from selling 2.5 to 4.8 million alfajores a year: ×1.9. How many times bigger does the new alfajor **look**?
+
+::: {.respuesta}
+**Almost ×3.7.** The alfajor got ×1.9 taller *and* ×1.9 wider, so its area grew 1.9 × 1.9 ≈ 3.7 times. Sales almost doubled, but the drawing almost quadrupled.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+A bar only grows upwards: if the data doubles, the bar is twice as tall and takes up twice the space. A drawing, on the other hand, grows **in height and width at the same time**: if you double it, it takes up four times the space. Triple it, nine. And if the drawing looks like it has volume (an alfajor, a coin, a barrel), the eye can end up reading ×8 or ×27.
+
+The fix is almost a hundred years old: in the 1920s, in Vienna, Otto Neurath created the *Isotype* system, which instead of enlarging icons **repeats** them, and each icon always stands for the same amount.
+
+::::
+
+### Your turn
+
+:::: {.diapo}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("pictogramas", k=round(k_alfajor, 2), boton="Dulce Dato's sales", figura=dict(
+    tema="Pictograms", titulo="If the data almost doubles, the drawn alfajor looks almost four times bigger",
+    bajada="Three ways to draw the same growth: bars, an enlarged icon and stacked icons.",
+    fuente="made-up data (from 2.5 to 4.8 million alfajores a year)."))
+```
+
+::::
+
+::: {.receta}
+::: {.panel-tabset}
+## Misleading
+
+```{python}
+#| fig-alt: "Misleading version: two squares, the second with twice the side."
+from matplotlib.patches import Rectangle
+
+before, after = 2.5, 4.8                     # millions of alfajores sold in 2020 and in 2025
+k = after / before
+
+fig, ax = plt.subplots()
+ax.add_patch(Rectangle((0, 0), 1, 1))
+ax.add_patch(Rectangle((1.5, 0), k, k))                       # <1>
+ax.set_xlim(-0.2, 3.8); ax.set_ylim(0, 2.2); ax.set_aspect("equal")
+plt.show()
+```
+1. Height ×k and width ×k: the area grows ×k². With k = 1.9, the eye reads ×3.7.
+
+## Honest
+
+```{python}
+#| fig-alt: "Honest version: equal stacked squares, one before and almost two after."
+fig, ax = plt.subplots()
+ax.add_patch(Rectangle((0, 0), 1, 1))
+for i in range(int(k)):                                         # <1>
+    ax.add_patch(Rectangle((1.5, i * 1.05), 1, 1))
+ax.add_patch(Rectangle((1.5, int(k) * 1.05), 1, k - int(k)))   # <2>
+ax.set_xlim(-0.2, 3.8); ax.set_ylim(0, 2.2); ax.set_aspect("equal")
+plt.show()
+```
+1. One icon = the same amount. It gets repeated instead of enlarged.
+2. The last icon is cut at the missing fraction.
+:::
+:::
+
+::: {.antidoto data-truco="Growing drawings" data-pregunta="Does the drawing grow in height and width at the same time?"}
+**Be wary of drawings that get bigger.** If an icon grows in height and width, its area grows squared. The honest thing is to repeat the same icon, not enlarge it.
+:::
+
+## 14 · More land is not more people {#mapas}
+
+```{python}
+#| include: false
+prov = pd.read_csv("datos/provincias.csv")
+menos_pobladas = prov.nsmallest(19, "poblacion_2022").codigo.tolist()
+pct_pob_19 = 100 * prov.set_index("codigo").loc[menos_pobladas].poblacion_2022.sum() / prov.poblacion_2022.sum()
+pct_sup_19 = 100 * prov.set_index("codigo").loc[menos_pobladas].superficie_km2.sum() / prov.superficie_km2.sum()
+```
+
+:::: {.diapo .dos}
+
+::: {.gancho}
+[A distribution company's brochure · made up, with real data from the 2022 Census]{.medio}
+[With us, your alfajores reach `{python} labo.coma(pct_sup_19, 0)`% of the country]{.titular}
+
+The distributor offers Marta to take Dulce Dato to the 19 provinces painted green.
+
+```{python}
+#| echo: false
+#| fig-alt: "Tile map of Argentina with 19 provinces in green, covering almost the whole territory, and 5 in grey."
+fig, ax = plt.subplots(figsize=(3.2, 6))
+labo.mapa_celdas(ax, lambda k: VERDE if k in menos_pobladas else "#D3D1C8")
+plt.show()
+```
+:::
+
+::: {.adivina data-respuesta="35" data-min="0" data-max="100" data-paso="1" data-inicial="70" data-formato="%"}
+The green covers almost three quarters of the map. What percentage of the **people** live in the green provinces?
+
+::: {.respuesta}
+**`{python} labo.coma(pct_pob_19, 0)`%.** The 19 green provinces take up `{python} labo.coma(pct_sup_19, 0)`% of the territory, but barely a third of the population lives there. The 5 grey ones (Buenos Aires province, the City of Buenos Aires, Córdoba, Santa Fe and Mendoza) hold almost two in three people. Santa Cruz alone is 9% of the map and 0.7% of the people. What matters to Dulce Dato is how many potential customers there are in those provinces, not how many kilometres the truck covers.
+:::
+:::
+
+::::
+
+### The trick
+
+:::: {.diapo}
+
+A map paints **territory**, but almost everything we care about (customers, sales, votes, cases, poor people) is about **people**, and people aren't spread evenly. It happens with every election in any country: the map ends up almost all one colour while the votes say something else, because big empty provinces or states take up a lot of map.
+
+::::
+
+### Your turn
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("mapa", prov.to_dict("records"), inicial=menos_pobladas, figura=dict(
+    tema="Maps", titulo=f"The 19 least populated provinces: {labo.coma(pct_sup_19, 0)}% of the territory and {labo.coma(pct_pob_19, 0)}% of the people",
+    bajada="Painted provinces, by area and by population. Tap a province to paint or unpaint it.",
+    fuente="INDEC, 2022 Census (final results); IGN, continental area."))
+```
+
+The honest alternatives: colour by population, use circles sized by the number of people, cartograms where each tile is the same number of people or, simply, bars.
+
+::::
+
+::: {.receta}
+```{python}
+#| fig-alt: "Bars for each province: share of the territory against share of the population."
+prov = pd.read_csv("datos/provincias.csv")   # 2022 Census (INDEC) and area (IGN)
+prov["% population"] = 100 * prov.poblacion_2022 / prov.poblacion_2022.sum()
+prov["% territory"] = 100 * prov.superficie_km2 / prov.superficie_km2.sum()
+
+order = prov.sort_values("% population")
+fig, ax = plt.subplots(figsize=(7, 6))
+y = range(len(order))
+ax.barh([i + 0.2 for i in y], order["% population"], height=0.4, label="% of the population")
+ax.barh([i - 0.2 for i in y], order["% territory"], height=0.4, label="% of the territory")
+ax.set_yticks(list(y), order.provincia, fontsize=8.5)
+ax.grid(axis="x"); ax.grid(axis="y", visible=False)
+ax.legend(loc="lower right")
+plt.show()
+```
+:::
+
+::: {.antidoto data-truco="Maps" data-pregunta="Does the colour paint area or people?"}
+**On a map, ask how many people are under the colour.** To talk about people, use maps by population or just bars.
+:::
+
+## 15 · ⭐ Two axes and a made-to-measure scale {#doble-eje}
+
+```{python}
+#| include: false
+sd = pd.DataFrame({"salarios": sal, "dolar": dol}).dropna()["2023-11-01":]
+```
+
+A bonus for economists: two tricks that show up every day in reports, newspapers and company presentations.
+
+### Two axes, a made-to-measure crossing
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+labo.demo("doble-eje", [{"fecha": f.strftime("%Y-%m-%d"), "salarios": round(r.salarios, 2), "dolar": round(r.dolar, 2)} for f, r in sd.iterrows()], figura=dict(
+    tema="Dual axis", titulo="With two axes, whoever builds the chart decides which line ends up on top",
+    bajada="Registered wage index and the official dollar since November 2023: with two axes or indexed to 100 on a single one.",
+    fuente="INDEC (wage index) and BCRA (official dollar), via datos.gob.ar."))
+```
+
+::: {.pregunta data-correcta="3"}
+«Did wages beat the dollar?» Since November 2023, which went up more?
+
+- Wages
+- The dollar
+- You can't tell from this chart
+
+::: {.respuesta}
+**With two axes, you can't tell.** Whoever builds the chart chooses where each axis starts and ends, and with that, which line ends up on top. The honest thing is to bring both to **base 100** in the same month, on a single axis (try it in the chart). And watch out: with November 2023 as the base the dollar wins; with the base one month later, wages do.
+:::
+:::
+
+::::
+
+### Linear or logarithmic
+
+:::: {.diapo .dos .ancha}
+
+```{python}
+#| echo: false
+#| output: asis
+dol_m = dol.dropna()
+episodios = [
+    {"desde": "2001-12-01", "hasta": "2002-06-01", "veces": round(dol_m["2002-06-01"] / dol_m["2001-12-01"], 2), "rotulo": "2002", "v0": dol_m["2001-12-01"], "v1": dol_m["2002-06-01"]},
+    {"desde": "2023-11-01", "hasta": "2024-02-01", "veces": round(dol_m["2024-02-01"] / dol_m["2023-11-01"], 2), "rotulo": "2023/24", "v0": dol_m["2023-11-01"], "v1": dol_m["2024-02-01"], "lado": "izq"},
+]
+labo.demo("escala-log", [{"fecha": f.strftime("%Y-%m-%d"), "dolar": round(v, 3)} for f, v in dol_m.items()], episodios=episodios, periodos=gobiernos, figura=dict(
+    tema="Log scale", titulo="On a linear scale, the 2002 jump in the dollar barely shows",
+    bajada="Official dollar, monthly average, in pesos per dollar. The bands mark each government.",
+    fuente="BCRA, via datos.gob.ar."))
+```
+
+::: {.pregunta data-correcta="1"}
+When did the official dollar shoot up more: when Argentina left the one-to-one peg (the "convertibility") in 2002, or with the devaluation of December 2023?
+
+- In 2002
+- In 2023/24
+- About the same
+
+::: {.respuesta}
+**In 2002:** from \$1 to \$3.65 in six months (×3.65). In 2023/24, from \$353 to \$834 (×2.4). On a linear scale, the same vertical distance is the same number of **pesos**, and 2002 doesn't even show. Switch to logarithmic: there it's the same **percentage**.
+:::
+:::
+
+::::
+
+::: {.receta}
+::: {.panel-tabset}
+## Misleading
+
+```{python}
+#| fig-alt: "Misleading version: wages and the dollar with two axes."
+fig, ax = plt.subplots()
+ax.plot(sd.index, sd.salarios, label="Wages")
+ax2 = ax.twinx()                                                # <1>
+ax2.plot(sd.index, sd.dolar, color="C1", label="Dollar")
+ax2.set_ylim(0, 4000)                                           # <2>
+plt.show()
+```
+1. `twinx()` creates a second Y axis with its own scale.
+2. Choosing this range is choosing where the lines cross.
+
+## Honest
+
+```{python}
+#| fig-alt: "Honest version: wages and the dollar indexed to 100 on a single axis, plus the dollar on a log scale."
+base100 = sd / sd.iloc[0] * 100                                 # <1>
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(8, 3))
+a.plot(base100.index, base100.salarios, label="Wages")
+a.plot(base100.index, base100.dolar, label="Dollar")
+a.set_title("Base 100 = Nov 2023"); a.legend()
+b.plot(dol_m.index, dol_m.values)
+b.set_yscale("log")                                             # <2>
+b.set_title("Official dollar, log scale")
+plt.show()
+```
+1. Both series divided by their first value: now they measure "how much it rose since the base month".
+2. On a log scale, the same vertical distance = the same percentage.
+:::
+:::
+
+::: {.antidoto data-truco="Dual axes and scales" data-pregunta="Are there two axes? Is the scale linear or logarithmic? Starting from which month?"}
+**With two axes, someone chose the crossing.** Ask for the series indexed to 100 on a single axis, and ask why that base month. With series that grow exponentially (prices, the dollar), the log scale shows the rates. The linear one only shows the last stretch.
+:::
+
+# Epilogue · A self-defence manual {.unnumbered}
+
+::: {.acto-banda .column-screen .acto-epilogo}
+::: {.acto-interior}
+[Epilogue]{.acto-pill}
+
+What to ask and what to look at every time someone shows you a number.
+:::
+:::
+
+## Dazzled by numbers {#encandilamiento}
+
+:::: {.diapo}
+
+Numbers carry prestige and seem objective. "37.4% of Argentines…" sounds more serious than "roughly a third". But between the world and the number you read there's a chain of people (whoever designed the survey, whoever processed it, whoever made the chart, the journalist, whoever made the ad) and any of them can bend it, on purpose or without noticing.
+
+None of this means statistics lie. Without statistics we wouldn't know how much inflation there is, who is poor or whether a medicine works. The idea is not to believe any number, but not to throw them all out either: look at them carefully, know what to ask and change your mind when the data is good.
+
+::::
+
+## Your checklist {#checklist-final}
+
+:::: {.diapo}
+
+All the antidotes from the class, in one list. Tick the ones you already know by heart.
+
+::: {#checklist}
+:::
+
+::::
+
+## All the charts {#todos-los-graficos}
+
+:::: {.diapo}
+
+The interactive charts from the class, in order. Each one can be downloaded as an image or with its data as CSV.
+
+::: {#indice-graficos}
+:::
+
+::::
+
+## Resources {#recursos}
+
+The sources for this class and others to keep going. The examples and ideas come from these materials; the economic data is public and Dulce Dato's is made up. Some resources are in Spanish.
+
+### The videos that inspired the class
+
+:::: {.diapo}
+
+::: {.recursos}
+[[Instagram series · in Spanish]{.tipo} [Santi Fiorino · «Data doesn't lie, but you can lie with it»]{.t} [Parts 1 to 8: the Y axis, cumulative totals, correlations, pies (and 3D pies), maps, pictograms and cherry picking.]{.d}](https://www.instagram.com/santifiorino.py/){.recurso}
+[[Video · 19 min]{.tipo} [Zach Star · This is How Easy It Is to Lie With Statistics]{.t} [Percentages and school dropout, the 1995 pill, causation, Berkeley and the prosecutor's fallacy.]{.d}](https://www.youtube.com/watch?v=bVG2OQp6jEQ){.recurso}
+[[Video · 33 min]{.tipo} [Unsolicited advice · How to Lie With Statistics (and get away with it)]{.t} [Definitions, samples, averages, base rates, proportions and attribution.]{.d}](https://www.youtube.com/watch?v=f4yZJVdJCG4){.recurso}
+:::
+
+::::
+
+The video in module 4 is a clip (from 53:05 to 55:26) of «QUIERO SER el más GRACIOSO del MUNDO», Pedro Rosemblat's interview with Luquitas Rodríguez on Gelatina (in Spanish).
+
+Fiorino's reels, one by one: [Y axis](https://www.instagram.com/reel/C-YxMXXPmRq/) · [cumulative totals](https://www.instagram.com/reel/C-jCdPRvOqJ/) · [correlations](https://www.instagram.com/reel/C-v5hBXvOKB/) · [pies](https://www.instagram.com/reel/C_Jvc83vC8B/) · [maps](https://www.instagram.com/reel/C_ePCJ9vmMa/) · [3D pies](https://www.instagram.com/reel/DEIZf4ppEGE/) · [pictograms](https://www.instagram.com/reel/DZgHjHzRt3K/) · [cherry picking](https://www.instagram.com/reel/DZ8crWBxjtK/).
+
+### Books
+
+::: {.recursos}
+[[Book · 1954]{.tipo} [Darrell Huff · How to Lie with Statistics]{.t} [The classic. Short, funny and still relevant.]{.d}](https://en.wikipedia.org/wiki/How_to_Lie_with_Statistics){.recurso}
+[[Book · 2019]{.tipo} [Alberto Cairo · How Charts Lie]{.t} [How to read charts with a critical eye, by a leading figure in data visualisation.]{.d}](https://www.albertocairo.com/){.recurso}
+[[Book and course · 2020]{.tipo} [Bergstrom and West · Calling Bullshit]{.t} [The University of Washington course on spotting nonsense dressed up in data, with video lectures.]{.d}](https://callingbullshit.org/){.recurso}
+[[Book · 1983]{.tipo} [Edward Tufte · The Visual Display of Quantitative Information]{.t} [Where the *lie factor* comes from.]{.d}](https://www.edwardtufte.com/){.recurso}
+[[Book · 2002]{.tipo} [Gerd Gigerenzer · Reckoning with Risk]{.t} [Relative and absolute risks, base rates and the 1995 pill.]{.d}](https://en.wikipedia.org/wiki/Gerd_Gigerenzer){.recurso}
+[[Book · 2011]{.tipo} [Daniel Kahneman · Thinking, Fast and Slow]{.t} [Why the brain ignores base rates.]{.d}](https://en.wikipedia.org/wiki/Thinking,_Fast_and_Slow){.recurso}
+:::
+
+### Websites
+
+::: {.recursos}
+[[Website · CC BY 4.0]{.tipo} [Tyler Vigen · Spurious Correlations]{.t} [Thousands of absurd correlations, with data and code.]{.d}](https://www.tylervigen.com/spurious-correlations){.recurso}
+[[Article · 2019]{.tipo} [The Economist · Mistakes, we've drawn a few]{.t} [The paper itself corrects its own misleading charts.]{.d}](https://medium.economist.com/mistakes-weve-drawn-a-few-8cdd8a42d368){.recurso}
+[[Website · in Spanish]{.tipo} [Chequeado]{.t} [Fact-checking of data and speeches in Argentina.]{.d}](https://chequeado.com/){.recurso}
+[[Website]{.tipo} [Our World in Data]{.t} [Data about the world, well charted and with the sources in plain view.]{.d}](https://ourworldindata.org/){.recurso}
+[[Data]{.tipo} [Time Series API · datos.gob.ar]{.t} [Where almost all the series in this class come from.]{.d}](https://datosgobar.github.io/series-tiempo-ar-api/){.recurso}
+:::
+
+### To keep going: causal inference
+
+::: {.recursos}
+[[Wikipedia]{.tipo} [Causal inference]{.t} [What it is, where it comes from and the main methods for going from correlation to causation.]{.d}](https://en.wikipedia.org/wiki/Causal_inference){.recurso}
+[[Wikipedia]{.tipo} [Credibility revolution]{.t} [How empirical economics changed since the 1990s: better research designs.]{.d}](https://en.wikipedia.org/wiki/Credibility_revolution){.recurso}
+[[Free book]{.tipo} [Scott Cunningham · Causal Inference: The Mixtape]{.t} [The methods of the credibility revolution, with code.]{.d}](https://mixtape.scunning.com/){.recurso}
+[[Free book]{.tipo} [Nick Huntington-Klein · The Effect]{.t} [A friendly introduction to research design and causality.]{.d}](https://theeffectbook.net/){.recurso}
+[[Book · 2018]{.tipo} [Judea Pearl and Dana Mackenzie · The Book of Why]{.t} [Causality for a general audience. The exercise-and-cholesterol drawing comes from here.]{.d}](https://en.wikipedia.org/wiki/The_Book_of_Why){.recurso}
+[[Nobel Prize · 2021]{.tipo} [Card, Angrist and Imbens]{.t} [The economics Nobel for natural experiments and causal analysis.]{.d}](https://www.nobelprize.org/prizes/economic-sciences/2021/press-release/){.recurso}
+:::
+
+### Papers
+
+- Anscombe, F. J. (1973). Graphs in Statistical Analysis. *The American Statistician*, 27(1), 17–21. [doi:10.1080/00031305.1973.10478966](https://doi.org/10.1080/00031305.1973.10478966)
+- Bickel, P. J., Hammel, E. A. and O'Connell, J. W. (1975). Sex Bias in Graduate Admissions: Data from Berkeley. *Science*, 187(4175), 398–404. [doi:10.1126/science.187.4175.398](https://doi.org/10.1126/science.187.4175.398)
+- Goodhart, C. A. E. (1981). Problems of Monetary Management: The U.K. Experience. In A. S. Courakis (ed.), *Inflation, Depression, and Economic Policy in the West*. Mansell. (The original work is from 1975.)
+- Granger, C. W. J. and Newbold, P. (1974). Spurious regressions in econometrics. *Journal of Econometrics*, 2(2), 111–120. [doi:10.1016/0304-4076(74)90034-7](https://doi.org/10.1016/0304-4076(74)90034-7)
+- Angrist, J. D. and Pischke, J.-S. (2010). The Credibility Revolution in Empirical Economics: How Better Research Design Is Taking the Con out of Econometrics. *Journal of Economic Perspectives*, 24(2), 3–30. [doi:10.1257/jep.24.2.3](https://doi.org/10.1257/jep.24.2.3)
+- Chequeado (2020). Deuda: por qué es engañosa la forma en la que el Presidente mostró el ahorro por el acuerdo en C5N. [chequeado.com](https://chequeado.com/hilando-fino/deuda-por-que-es-enganosa-la-forma-en-la-que-el-presidente-mostro-el-ahorro-por-el-acuerdo-en-c5n/) (in Spanish; the source of the interview image and the full chart in module 3).
+- Infobae (10 October 2026). ¿Los datos oficiales no reflejan la realidad económica?: cómo lee el Gobierno las cifras del Indec y la mirada de los economistas. [infobae.com](https://www.infobae.com/economia/2026/10/10/los-datos-oficiales-no-reflejan-la-realidad-economica-como-lee-el-gobierno-las-cifras-del-indec-y-la-mirada-de-los-economistas/) (in Spanish); Caputo's tweet about March, on [x.com](https://x.com/LuisCaputoAR/status/2057537770797908164); the Caputo video is a clip of the interview on La Misa (Carajo), shared by Multimedio Mordisquito, and the July tweet and the poverty figures are in [BAE Negocios](https://www.baenegocios.com/economia/caputo-adjudico-la-caida-de-la-actividad-el-retroceso-por-el-clima-el-gas-y-el-mundial/) (in Spanish; the quotes in module 3).
+- FIEL (2011). Inflación y mentiras. *Perfil*, May 2011. [PDF](https://www.fiel.org/publicaciones/ArticulosDiario/Perfil%20AV%205-2011.pdf) (in Spanish; the rounding of the CPI over 33 months).
+- Cavallo, A. (2013). Online and official price indexes: Measuring Argentina's inflation. *Journal of Monetary Economics*, 60(2), 152–165. [doi:10.1016/j.jmoneco.2012.10.002](https://doi.org/10.1016/j.jmoneco.2012.10.002)
+- Matejka, J. and Fitzmaurice, G. (2017). Same Stats, Different Graphs (the *Datasaurus*). *CHI 2017*. [doi:10.1145/3025453.3025912](https://doi.org/10.1145/3025453.3025912)
+- Strathern, M. (1997). 'Improving ratings': audit in the British University system. *European Review*, 5(3), 305–321. (The phrase "when a measure becomes a target, it ceases to be a good measure".)
+
+### Data used in this class
+
+CPI, wage index and 2022 Census: **INDEC**. Official dollar: **BCRA**. Area of the provinces: **IGN**. Series downloaded from the **datos.gob.ar** API in October 2026. Messi and Gainesville correlation: **Tyler Vigen** (CC BY 4.0). Berkeley admissions: Bickel et al. (1975). **Dulce Dato is made up**, as are all its numbers, the polls, the dropout example and the people in module 1; it says so every time.
+
+The exercise-and-cholesterol drawing in module 8 is from *The Book of Why*, by Judea Pearl and Dana Mackenzie (2018), with the labels translated into Spanish.
+
+Cover drawing: made from the photo [Guillermo Moreno, 2018](https://commons.wikimedia.org/wiki/File:Guillermo_Moreno.jpg), by Niamfrifruli, via Wikimedia Commons, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The drawing is shared under the same licence.

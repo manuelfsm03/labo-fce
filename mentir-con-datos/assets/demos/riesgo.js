@@ -8,17 +8,17 @@ Labo.registrar('riesgo', function (raiz, p) {
   var lectura = L.el('div', { 'class': 'demo-lectura' });
   raiz.appendChild(controles); raiz.appendChild(lienzo); raiz.appendChild(lectura);
   L.opciones(controles, {
-    rotulo: 'Píldora', valor: cual,
-    items: [{ valor: 'vieja', texto: 'Vieja (2ª generación)' }, { valor: 'nueva', texto: 'Nueva (3ª generación)' }],
+    rotulo: tr('Píldora', 'Pill'), valor: cual,
+    items: [{ valor: 'vieja', texto: tr('Vieja (2ª generación)', 'Old (2nd generation)') }, { valor: 'nueva', texto: tr('Nueva (3ª generación)', 'New (3rd generation)') }],
     alCambiar: function (v) { cual = v; dibujar(); }
   });
   var vAbs = L.el('span', { 'class': 'v grande' }), vRel = L.el('span', { 'class': 'v grande' }), vDif = L.el('span', { 'class': 'v grande' });
   lectura.appendChild(L.el('div', { 'class': 'kpis' }, [
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Riesgo absoluto' }), vAbs]),
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Riesgo relativo (nueva vs vieja)' }), vRel]),
-    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Diferencia absoluta' }), vDif])
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Riesgo absoluto', 'Absolute risk') }), vAbs]),
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Riesgo relativo (nueva vs vieja)', 'Relative risk (new vs old)') }), vRel]),
+    L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Diferencia absoluta', 'Absolute difference') }), vDif])
   ]));
-  var canvas = L.el('canvas', { role: 'img', 'aria-label': 'Siete mil cuadraditos, uno por mujer; los casos de trombosis aparecen marcados' });
+  var canvas = L.el('canvas', { role: 'img', 'aria-label': tr('Siete mil cuadraditos, uno por mujer; los casos de trombosis aparecen marcados', 'Seven thousand little squares, one per woman; the thrombosis cases are marked') });
   lienzo.appendChild(canvas);
   // Posiciones fijas de los casos (para que el segundo aparezca sin mover el primero)
   var casos = [Math.floor(N * 0.37), Math.floor(N * 0.71)];
@@ -40,9 +40,9 @@ Labo.registrar('riesgo', function (raiz, p) {
       ctx.beginPath(); ctx.arc(x + u / 2, y + u / 2, u * 2.6, 0, 2 * Math.PI); ctx.stroke();
     }
     var r = k / N * 100;
-    vAbs.textContent = k + ' en ' + L.num(N, 0) + ' (' + L.num(r, 3) + '%)';
+    vAbs.textContent = k + tr(' en ', ' in ') + L.num(N, 0) + ' (' + L.num(r, 3) + '%)';
     vRel.textContent = cual === 'vieja' ? '—' : '+' + L.num((despues / antes - 1) * 100, 0) + '%';
-    vDif.textContent = cual === 'vieja' ? '—' : '+' + L.num((despues - antes) / N * 100, 3) + ' p.p.';
+    vDif.textContent = cual === 'vieja' ? '—' : '+' + L.num((despues - antes) / N * 100, 3) + tr(' p.p.', ' pp');
     raiz.setAttribute('data-casos', k);
   }
   L.responsivo(lienzo, function (w) { ancho = w; dibujar(); });

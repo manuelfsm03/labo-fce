@@ -10,12 +10,12 @@ Labo.registrar('escala-log', function (raiz, p) {
   var lectura = L.el('div', { 'class': 'demo-lectura' });
   raiz.appendChild(controles); raiz.appendChild(lienzo); raiz.appendChild(lectura);
   L.opciones(controles, {
-    rotulo: 'Escala del eje Y', valor: escala,
-    items: [{ valor: 'linear', texto: 'Lineal' }, { valor: 'log', texto: 'Logarítmica' }],
+    rotulo: tr('Escala del eje Y', 'Y-axis scale'), valor: escala,
+    items: [{ valor: 'linear', texto: tr('Lineal', 'Linear') }, { valor: 'log', texto: tr('Logarítmica', 'Logarithmic') }],
     alCambiar: function (v) { escala = v; redibujar(); }
   });
   var nota = L.el('span', { 'class': 'v' });
-  lectura.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Qué se ve' }), nota]));
+  lectura.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Qué se ve', 'What you see') }), nota]));
   var ancho = 640;
   function dibujar(w) {
     ancho = w;
@@ -25,7 +25,7 @@ Labo.registrar('escala-log', function (raiz, p) {
       x: { label: null, ticks: 8 },
       y: {
         type: log ? 'log' : 'linear', domain: log ? [0.7, 2500] : [0, 1600], grid: true,
-        label: 'Pesos por dólar' + (log ? ' (escala logarítmica)' : ''), labelAnchor: 'top', labelArrow: 'none',
+        label: tr('Pesos por dólar', 'Pesos per dollar') + (log ? tr(' (escala logarítmica)', ' (log scale)') : ''), labelAnchor: 'top', labelArrow: 'none',
         ticks: log ? [1, 10, 100, 1000] : 8, tickFormat: function (v) { return '$' + L.num(v, 0); }
       },
       marks: L.franjas(p.periodos, datos[0].fecha, datos[datos.length - 1].fecha, w - 56).concat([
@@ -42,8 +42,8 @@ Labo.registrar('escala-log', function (raiz, p) {
   function redibujar() {
     dibujar(ancho);
     nota.textContent = escala === 'log'
-      ? 'Cada línea de la grilla es ×10: la misma suba en porcentaje mide lo mismo en cualquier año. Y ahí aparece que el salto de 2002 fue más grande que el de 2023-24.'
-      : 'Todo lo anterior a 2018 parece plano. La salida de la convertibilidad (de $1 a $3,65) ni se ve.';
+      ? tr('Cada línea de la grilla es ×10: la misma suba en porcentaje mide lo mismo en cualquier año. Y ahí aparece que el salto de 2002 fue más grande que el de 2023-24.', 'Each gridline is ×10: the same percentage rise takes up the same height in any year. And there you see that the 2002 jump was bigger than the 2023-24 one.')
+      : tr('Todo lo anterior a 2018 parece plano. La salida de la convertibilidad (de $1 a $3,65) ni se ve.', 'Everything before 2018 looks flat. The end of the one-to-one peg (from $1 to $3.65) doesn\'t even show.');
     raiz.setAttribute('data-escala', escala);
   }
   L.responsivo(lienzo, function (w) { ancho = w; redibujar(); });

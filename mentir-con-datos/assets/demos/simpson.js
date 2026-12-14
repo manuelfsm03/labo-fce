@@ -13,12 +13,12 @@ Labo.registrar('simpson', function (raiz, p) {
   var lectura = L.el('div', { 'class': 'demo-lectura' });
   raiz.appendChild(controles); raiz.appendChild(leyenda); raiz.appendChild(lienzo); raiz.appendChild(lectura);
   L.opciones(controles, {
-    rotulo: 'Mirar', valor: modo,
-    items: [{ valor: 'total', texto: 'Todo junto' }, { valor: 'cats', texto: 'Por ' + T.categoria.toLowerCase() }],
+    rotulo: tr('Mirar', 'Look at'), valor: modo,
+    items: [{ valor: 'total', texto: tr('Todo junto', 'All together') }, { valor: 'cats', texto: tr('Por ', 'By ') + T.categoria.toLowerCase() }],
     alCambiar: function (v) { modo = v; dibujar(); }
   });
   var vTexto = L.el('span', { 'class': 'v' });
-  lectura.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: 'Conclusión' }), vTexto]));
+  lectura.appendChild(L.el('div', { 'class': 'kpi' }, [L.el('span', { 'class': 'k', text: tr('Conclusión', 'Conclusion') }), vTexto]));
   var filas = [];
   cats.forEach(function (d) {
     filas.push({ cat: d.cat, quien: A, n: d.a_n, si: d.a_si, tasa: 100 * d.a_si / d.a_n });
@@ -45,7 +45,7 @@ Labo.registrar('simpson', function (raiz, p) {
         x: { domain: [0, 100], label: T.medida, labelAnchor: 'center', labelArrow: 'none', grid: true, tickFormat: function (v) { return v + '%'; } },
         y: { label: null, domain: [A, B], tickSize: 0 },
         marks: [
-          Plot.barX(tot, { y: 'quien', x: 'tasa', fill: function (d) { return color(d.quien); }, insetTop: 12, insetBottom: 12, rx2: 4, title: function (d) { return d.quien + ': ' + L.num(d.si, 0) + ' ' + T.exitos + ' de ' + L.num(d.n, 0) + ' ' + T.intentos; }, tip: true }),
+          Plot.barX(tot, { y: 'quien', x: 'tasa', fill: function (d) { return color(d.quien); }, insetTop: 12, insetBottom: 12, rx2: 4, title: function (d) { return d.quien + ': ' + L.num(d.si, 0) + ' ' + T.exitos + tr(' de ', ' of ') + L.num(d.n, 0) + ' ' + T.intentos; }, tip: true }),
           Plot.text(tot, { y: 'quien', x: 'tasa', text: function (d) { return L.pct(d.tasa, 0); }, dx: 8, textAnchor: 'start', fontWeight: 600, fill: C.tinta }),
           Plot.ruleX([0], { stroke: C.eje })
         ]
@@ -60,7 +60,7 @@ Labo.registrar('simpson', function (raiz, p) {
         r: { domain: [0, maxN], range: [0, 16] },
         marks: [
           Plot.link(cats, { x1: function (d) { return 100 * d.a_si / d.a_n; }, x2: function (d) { return 100 * d.b_si / d.b_n; }, y1: 'cat', y2: 'cat', stroke: C.eje, strokeWidth: 2 }),
-          Plot.dot(filas, { x: 'tasa', y: 'cat', r: 'n', fill: function (d) { return color(d.quien); }, fillOpacity: 0.9, stroke: C.papel, strokeWidth: 1.5, title: function (d) { return d.cat + ' · ' + d.quien + ': ' + L.pct(d.tasa, 0) + ' (' + L.num(d.si, 0) + ' ' + T.exitos + ' de ' + L.num(d.n, 0) + ' ' + T.intentos + ')'; }, tip: true })
+          Plot.dot(filas, { x: 'tasa', y: 'cat', r: 'n', fill: function (d) { return color(d.quien); }, fillOpacity: 0.9, stroke: C.papel, strokeWidth: 1.5, title: function (d) { return d.cat + ' · ' + d.quien + ': ' + L.pct(d.tasa, 0) + ' (' + L.num(d.si, 0) + ' ' + T.exitos + tr(' de ', ' of ') + L.num(d.n, 0) + ' ' + T.intentos + ')'; }, tip: true })
         ]
       });
       var ganaB = cats.filter(function (d) { return d.b_si / d.b_n >= d.a_si / d.a_n; }).length;

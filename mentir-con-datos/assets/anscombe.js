@@ -75,7 +75,7 @@
   function sig7(v) { return String(parseFloat(v.toPrecision(7))); }
   function pad(s, w) { while (s.length < w) { s = ' ' + s; } return s; }
   function padR(s, w) { while (s.length < w) { s = s + ' '; } return s; }
-  function dec(v, d) { return v.toFixed(d).replace('.', ','); }
+  function dec(v, d) { return laboDec(v.toFixed(d)); }
 
   var consoleEl = document.getElementById('ans-console');
   var lang = 'py';
@@ -85,7 +85,7 @@
     if (co[0].indexOf('.') < 0) { co = co.map(function (c) { return c + '.0'; }); }
     var names = ['Intercept', 'x' + k], nw = 9, vw = Math.max(co[0].length, co[1].length);
     var lines = [];
-    if (edited) { lines.push('<span class="cm"># editaste los datos a mano</span>'); }
+    if (edited) { lines.push(tr('<span class="cm"># editaste los datos a mano</span>', '<span class="cm"># you edited the data by hand</span>')); }
     lines.push(P + 'm = smf.ols("y' + k + ' ~ x' + k + '", data=anscombe).fit()');
     lines.push(P + 'print(m.params.round(3))');
     lines.push('<span class="va">' + padR(names[0], nw) + '    ' + pad(co[0], vw) + '\n' + padR(names[1], nw) + '    ' + pad(co[1], vw) + '</span>');
@@ -100,7 +100,7 @@
     var P = '<span class="pr">&gt;</span> ';
     var co = minDigits([f.b0, f.b1], 3), w = Math.max(11, co[0].length, co[1].length);
     var lines = [];
-    if (edited) { lines.push('<span class="cm"># editaste los datos a mano</span>'); }
+    if (edited) { lines.push(tr('<span class="cm"># editaste los datos a mano</span>', '<span class="cm"># you edited the data by hand</span>')); }
     lines.push(P + 'm &lt;- lm(y' + k + ' ~ x' + k + ', anscombe)');
     lines.push(P + 'round(coef(m), 3)');
     lines.push(pad('(Intercept)', w) + ' ' + pad('x' + k, w));

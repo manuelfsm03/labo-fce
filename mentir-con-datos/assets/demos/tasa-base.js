@@ -4,11 +4,11 @@ Labo.registrar('tasa-base', function (raiz, p) {
   var L = Labo, C = L.C, N = 1000;
   var prev = p.prevalencia, sens = p.sensibilidad, espe = p.especificidad;
   var T = Object.assign({
-    rotulos: ['Prevalencia (cuántos la tienen)', 'Sensibilidad (detecta enfermos)', 'Especificidad (descarta sanos)'],
-    grupos: ['Enfermos con positivo', 'Sanos con positivo (falsa alarma)', 'Enfermos con negativo', 'Sanos con negativo'],
-    kpi: 'Si te dio positivo, chance de estar enfermo',
-    cuenta: 'De 1.000 personas: {pos} dan positivo y solo {vp} de ellas están enfermas.',
-    aria: 'Mil personas según el resultado del test'
+    rotulos: [tr('Prevalencia (cuántos la tienen)', 'Prevalence (how many have it)'), tr('Sensibilidad (detecta enfermos)', 'Sensitivity (detects the sick)'), tr('Especificidad (descarta sanos)', 'Specificity (clears the healthy)')],
+    grupos: [tr('Enfermos con positivo', 'Sick, positive'), tr('Sanos con positivo (falsa alarma)', 'Healthy, positive (false alarm)'), tr('Enfermos con negativo', 'Sick, negative'), tr('Sanos con negativo', 'Healthy, negative')],
+    kpi: tr('Si te dio positivo, chance de estar enfermo', 'If you test positive, chance of being sick'),
+    cuenta: tr('De 1.000 personas: {pos} dan positivo y solo {vp} de ellas están enfermas.', 'Out of 1,000 people: {pos} test positive and only {vp} of them are sick.'),
+    aria: tr('Mil personas según el resultado del test', 'A thousand people by test result')
   }, p.textos || {});
   var controles = L.el('div', { 'class': 'demo-controles columna' });
   var cuerpo = L.el('div', { 'class': 'tb-cuerpo' });

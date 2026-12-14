@@ -16,10 +16,10 @@
   function fmt(v, formato, dec) {
     var d = dec == null ? 2 : dec;
     var s;
-    if (formato === '%') { s = (v).toFixed(d).replace('.', ',') + '%'; }
-    else if (formato === 'x') { s = '×' + v.toFixed(d).replace('.', ','); }
-    else if (formato === '$') { s = '$' + Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-    else { s = v.toFixed(d).replace('.', ','); }
+    if (formato === '%') { s = laboDec((v).toFixed(d)) + '%'; }
+    else if (formato === 'x') { s = '×' + laboDec(v.toFixed(d)); }
+    else if (formato === '$') { s = '$' + laboMiles(Math.round(v).toString()); }
+    else { s = laboDec(v.toFixed(d)); }
     return s;
   }
   function decimales(paso) { var p = String(paso); return p.indexOf('.') < 0 ? 0 : p.length - p.indexOf('.') - 1; }
@@ -35,11 +35,11 @@
     b.addEventListener('click', function () {
       if (t) { clearInterval(t); t = null; b.className = 'reloj'; b.textContent = '⏱ ' + min + ' min'; return; }
       var fin = Date.now() + min * 60000;
-      b.className = 'reloj corriendo';
+      b.className = tr('reloj corriendo', 'timer running');
       t = setInterval(function () {
         var r = Math.max(0, Math.round((fin - Date.now()) / 1000));
         b.textContent = '⏱ ' + Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
-        if (r === 0) { clearInterval(t); t = null; b.className = 'reloj listo'; b.textContent = '¡Tiempo!'; }
+        if (r === 0) { clearInterval(t); t = null; b.className = tr('reloj listo', 'timer ready'); b.textContent = tr('¡Tiempo!', 'Time!'); }
       }, 250);
     });
   }
@@ -50,14 +50,14 @@
     if (!resp) { return null; }
     resp.classList.add('oculta');
     resp.setAttribute('aria-hidden', 'true');
-    var b = el('button', { type: 'button', 'class': 'btn-charla', 'aria-expanded': 'false', text: '👀 Revelar' });
+    var b = el('button', { type: 'button', 'class': 'btn-charla', 'aria-expanded': 'false', text: tr('👀 Revelar', '👀 Reveal') });
     b.addEventListener('click', function () {
       var abrir = resp.classList.contains('oculta');
       resp.classList.toggle('oculta', !abrir);
       resp.setAttribute('aria-hidden', String(!abrir));
       bloque.classList.toggle('revelado', abrir);
       b.setAttribute('aria-expanded', String(abrir));
-      b.textContent = abrir ? '🙈 Esconder' : '👀 Revelar';
+      b.textContent = abrir ? tr('🙈 Esconder', '🙈 Hide') : tr('👀 Revelar', '👀 Reveal');
       if (abrir && alRevelar) { alRevelar(); }
     });
     var acciones = el('div', { 'class': 'acciones' }, [b]);
@@ -65,14 +65,14 @@
     return acciones;
   }
 
-  document.querySelectorAll('.gancho').forEach(function (b) { kicker(b, '🎣', b.getAttribute('data-kicker') || 'Para arrancar'); });
+  document.querySelectorAll('.gancho').forEach(function (b) { kicker(b, '🎣', b.getAttribute('data-kicker') || tr('Para arrancar', 'To start')); });
 
   document.querySelectorAll('.pregunta').forEach(function (b) {
-    kicker(b, '🙋', b.getAttribute('data-kicker') || 'Pregunta al aula');
+    kicker(b, '🙋', b.getAttribute('data-kicker') || tr('Pregunta al aula', 'Question for the class'));
     var lista = b.querySelector(':scope > ul, :scope > ol');
     var correcta = parseInt(b.getAttribute('data-correcta'), 10);
     if (lista) {
-      var ops = el('div', { 'class': 'opciones', role: 'group', 'aria-label': 'Opciones' });
+      var ops = el('div', { 'class': 'opciones', role: 'group', 'aria-label': tr('Opciones', 'Options') });
       Array.prototype.forEach.call(lista.children, function (li, i) {
         var bt = el('button', { type: 'button', 'aria-pressed': 'false' }, [el('span', { 'class': 'letra', 'aria-hidden': 'true', text: 'ABCDEFG'.charAt(i) })]);
         while (li.firstChild) { bt.appendChild(li.firstChild); }
@@ -88,7 +88,7 @@
   });
 
   document.querySelectorAll('.adivina').forEach(function (b) {
-    kicker(b, '🎯', b.getAttribute('data-kicker') || 'Adiviná el número');
+    kicker(b, '🎯', b.getAttribute('data-kicker') || tr('Adiviná el número', 'Guess the number'));
     var min = parseFloat(b.getAttribute('data-min')), max = parseFloat(b.getAttribute('data-max'));
     var paso = parseFloat(b.getAttribute('data-paso') || '1');
     var dec = decimales(b.getAttribute('data-paso') || '1');
@@ -96,27 +96,27 @@
     var formato = b.getAttribute('data-formato') || '';
     var ini = b.hasAttribute('data-inicial') ? parseFloat(b.getAttribute('data-inicial')) : (min + max) / 2;
     var id = 'adv-' + Math.random().toString(36).slice(2, 8);
-    var input = el('input', { type: 'range', id: id, min: min, max: max, step: paso, value: ini, 'aria-label': 'Tu estimación' });
+    var input = el('input', { type: 'range', id: id, min: min, max: max, step: paso, value: ini, 'aria-label': tr('Tu estimación', 'Your guess') });
     var out = el('output', { 'for': id, text: fmt(ini, formato, dec) });
     var ver = el('span', { 'class': 'veredicto', 'aria-live': 'polite' });
     input.addEventListener('input', function () { out.textContent = fmt(+input.value, formato, dec); ver.textContent = ''; });
-    var est = el('div', { 'class': 'estimacion' }, [el('label', { 'for': id, text: 'Tu estimación' }), input, out]);
+    var est = el('div', { 'class': 'estimacion' }, [el('label', { 'for': id, text: tr('Tu estimación', 'Your guess') }), input, out]);
     var acciones = revelador(b, function () {
       var v = +input.value, err = Math.abs(v - resp), rango = Math.abs(max - min) || 1;
-      var msg = err / rango < 0.03 ? '¡Clavado! ' : (err / rango < 0.12 ? 'Cerca. ' : 'Lejos. ');
-      ver.textContent = msg + 'Dijiste ' + fmt(v, formato, dec) + '; era ' + fmt(resp, formato, dec) + '.';
+      var msg = err / rango < 0.03 ? tr('¡Clavado! ', 'Spot on! ') : (err / rango < 0.12 ? tr('Cerca. ', 'Close. ') : tr('Lejos. ', 'Way off. '));
+      ver.textContent = msg + tr('Dijiste ', 'You said ') + fmt(v, formato, dec) + tr('; era ', '; it was ') + fmt(resp, formato, dec) + '.';
     });
     if (acciones) { b.insertBefore(est, acciones); acciones.appendChild(ver); } else { b.appendChild(est); }
   });
 
   // Las consignas pueden traer su respuesta: se destapa después de discutir
-  document.querySelectorAll('.desafio').forEach(function (b) { kicker(b, '⏱️', b.getAttribute('data-kicker') || 'Desafío'); reloj(b); revelador(b); });
-  document.querySelectorAll('.charlalo').forEach(function (b) { kicker(b, '💬', b.getAttribute('data-kicker') || 'Charlalo con quien tengas al lado'); reloj(b); revelador(b); });
-  document.querySelectorAll('.antidoto').forEach(function (b) { kicker(b, '🕵️', 'Antídoto' + (b.getAttribute('data-truco') ? ' · ' + b.getAttribute('data-truco') : '')); });
+  document.querySelectorAll('.desafio').forEach(function (b) { kicker(b, '⏱️', b.getAttribute('data-kicker') || tr('Desafío', 'Challenge')); reloj(b); revelador(b); });
+  document.querySelectorAll('.charlalo').forEach(function (b) { kicker(b, '💬', b.getAttribute('data-kicker') || tr('Charlalo con quien tengas al lado', 'Talk it over with the person next to you')); reloj(b); revelador(b); });
+  document.querySelectorAll('.antidoto').forEach(function (b) { kicker(b, '🕵️', tr('Antídoto', 'Antidote') + (b.getAttribute('data-truco') ? ' · ' + b.getAttribute('data-truco') : '')); });
 
   // Recetas: plegables y abiertas para leer. No van al modo charla: el código queda para estudiar en la página
   document.querySelectorAll('.receta').forEach(function (r) {
-    var d = el('details', { 'class': 'receta-plegada', open: '' }, [el('summary', { text: r.getAttribute('data-titulo') || '🧪 La receta en Python' })]);
+    var d = el('details', { 'class': 'receta-plegada', open: '' }, [el('summary', { text: r.getAttribute('data-titulo') || tr('🧪 La receta en Python', '🧪 The recipe in Python') })]);
     var cuerpo = el('div', { 'class': 'receta-cuerpo' });
     r.parentNode.insertBefore(d, r);
     cuerpo.appendChild(r);
@@ -129,7 +129,7 @@
     var ol = el('ol');
     document.querySelectorAll('.antidoto').forEach(function (a, i) {
       var sec = a.closest('section[id]');
-      var truco = a.getAttribute('data-truco') || ('Truco ' + (i + 1));
+      var truco = a.getAttribute('data-truco') || (tr('Truco ', 'Trick ') + (i + 1));
       var preg = a.getAttribute('data-pregunta') || '';
       var cb = el('input', { type: 'checkbox', id: 'chk-' + i });
       var etiqueta = el('label', { 'for': 'chk-' + i });
@@ -155,29 +155,29 @@
   var moverse = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var mazo = null, diapos = [], actual = 0, listo = false, enCharla = false, avisoInicial = 0;
 
-  var btn = el('button', { type: 'button', 'class': 'modo-toggle', text: '🎤 Modo charla' });
-  var barra = el('div', { 'class': 'charla-barra', role: 'navigation', 'aria-label': 'Diapositivas' });
+  var btn = el('button', { type: 'button', 'class': 'modo-toggle', text: tr('🎤 Modo charla', '🎤 Talk mode') });
+  var barra = el('div', { 'class': 'charla-barra', role: 'navigation', 'aria-label': tr('Diapositivas', 'Slides') });
   var cbTitulo = el('span', { 'class': 'cb-titulo' });
   var cbAviso = el('span', { 'class': 'cb-aviso', 'aria-live': 'polite' });
   var cbCuenta = el('span', { 'class': 'cb-cuenta' });
-  var cbAnt = el('button', { type: 'button', 'aria-label': 'Diapositiva anterior', text: '←' });
-  var cbSig = el('button', { type: 'button', 'aria-label': 'Diapositiva siguiente', text: '→' });
+  var cbAnt = el('button', { type: 'button', 'aria-label': tr('Diapositiva anterior', 'Previous slide'), text: '←' });
+  var cbSig = el('button', { type: 'button', 'aria-label': tr('Diapositiva siguiente', 'Next slide'), text: '→' });
   [cbTitulo, cbAviso, cbCuenta, cbAnt, cbSig].forEach(function (n) { barra.appendChild(n); });
   var progreso = el('div', { 'class': 'charla-progreso', 'aria-hidden': 'true' });
   document.body.appendChild(barra); document.body.appendChild(progreso); document.body.appendChild(btn);
 
   function texto(n) { return n ? (n.getAttribute('data-titulo') || n.textContent).replace(/\s+/g, ' ').trim() : ''; }
   // "Prólogo: los números no mienten… ¿o no?" → "Los números no mienten… ¿o no?"
-  function sinPrologo(t) { var s = t.replace(/^Prólogo:\s*/, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function sinPrologo(t) { var s = t.replace(/^(Prólogo|Prologue):\s*/, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
   function partes(acto) { var p = (acto || '').split(' · '); return { pill: p[0] || '', resto: p.slice(1).join(' · ') }; }
 
   // Dónde está cada diapositiva: la pastilla y el nombre del módulo (o del acto)
   function ubicar(ctx) {
     var h2 = ctx.modulo;
-    if (h2 && h2.getAttribute('data-modulo')) { return { pill: 'Módulo ' + h2.getAttribute('data-modulo'), nombre: texto(h2) }; }
-    if (h2 && h2.parentElement && h2.parentElement.id === 'prologo') { return { pill: 'Prólogo', nombre: sinPrologo(texto(h2)) }; }
+    if (h2 && h2.getAttribute('data-modulo')) { return { pill: tr('Módulo ', 'Module ') + h2.getAttribute('data-modulo'), nombre: texto(h2) }; }
+    if (h2 && h2.parentElement && h2.parentElement.id === 'prologo') { return { pill: tr('Prólogo', 'Prologue'), nombre: sinPrologo(texto(h2)) }; }
     var a = partes(ctx.acto);
-    if (h2) { return { pill: a.pill || 'Epílogo', nombre: texto(h2) }; }
+    if (h2) { return { pill: a.pill || tr('Epílogo', 'Epilogue'), nombre: texto(h2) }; }
     return { pill: a.pill, nombre: a.resto };
   }
 
@@ -185,7 +185,7 @@
     var n = h2.getAttribute('data-modulo');
     var textoTapa = el('div', { 'class': 'tapa-texto' });
     if (ctx.acto) { textoTapa.appendChild(el('span', { 'class': 'tapa-acto', text: ctx.acto })); }
-    textoTapa.appendChild(el('span', { 'class': 'h2-num', text: n ? 'Módulo ' + n : 'Prólogo' }));
+    textoTapa.appendChild(el('span', { 'class': 'h2-num', text: n ? tr('Módulo ', 'Module ') + n : tr('Prólogo', 'Prologue') }));
     var h = el('h2', { 'class': 'tapa-titulo' });
     (n ? texto(h2) : sinPrologo(texto(h2))).split(' ').forEach(function (p, i) {
       if (i) { h.appendChild(document.createTextNode(' ')); }
@@ -205,7 +205,7 @@
     var cuerpo = el('div', { 'class': 'diapo-cuerpo' });
     var d = { s: s, lienzo: lienzo, cuerpo: cuerpo, nodo: nodo, ancla: nodo, marca: null, tipo: tipo };
     var u = ubicar(ctx);
-    d.donde = tipo === 'portada' ? 'Laboratorio de Métodos Cuantitativos · FCE-UBA' : (tipo === 'acto' ? ctx.acto : [u.pill, u.nombre].filter(Boolean).join(' · '));
+    d.donde = tipo === 'portada' ? tr('Laboratorio de Métodos Cuantitativos · FCE-UBA', 'Quantitative Methods Laboratory · FCE-UBA') : (tipo === 'acto' ? ctx.acto : [u.pill, u.nombre].filter(Boolean).join(' · '));
     if (tipo === 'tapa') { cuerpo.appendChild(tapa(nodo, ctx)); d.nodo = null; }
     else if (tipo !== 'portada' && tipo !== 'acto') {
       // Arriba de todo, el módulo; si la diapositiva arranca una sección, también su título
@@ -232,7 +232,7 @@
   }) : null;
 
   function armarMazo() {
-    mazo = el('div', { id: 'mazo', role: 'region', 'aria-roledescription': 'presentación', 'aria-label': 'Cómo mentir con datos, en diapositivas' });
+    mazo = el('div', { id: 'mazo', role: 'region', 'aria-roledescription': tr('presentación', 'presentation'), 'aria-label': tr('Cómo mentir con datos, en diapositivas', 'How to lie with data, as slides') });
     document.body.appendChild(mazo);
     var ctx = { acto: '', modulo: null, titulo: null };
     var SEL = '#title-block-header, .acto-banda, main section.level2 > h2, main section.level3 > h3, .diapo, .antidoto';
@@ -333,12 +333,12 @@
     var d = diapos[actual];
     if (!d) { return; }
     cbTitulo.textContent = '';
-    cbTitulo.appendChild(el('b', { text: 'Cómo mentir con datos' }));
+    cbTitulo.appendChild(el('b', { text: tr('Cómo mentir con datos', 'How to lie with data') }));
     if (d.donde) { cbTitulo.appendChild(document.createTextNode(' · ' + d.donde)); }
     cbCuenta.textContent = (actual + 1) + ' / ' + diapos.length;
     progreso.style.width = (100 * (actual + 1) / diapos.length) + '%';
     var p = pendiente(d);
-    cbAviso.textContent = p ? '→ revela la respuesta' : (Date.now() < avisoInicial ? '← → para moverte · Esc vuelve a la lectura' : '');
+    cbAviso.textContent = p ? tr('→ revela la respuesta', '→ reveals the answer') : (Date.now() < avisoInicial ? tr('← → para moverte · Esc vuelve a la lectura', '← → to move · Esc goes back to reading') : '');
     cbAnt.disabled = actual === 0;
     cbSig.disabled = actual === diapos.length - 1 && !p;
   }
@@ -385,7 +385,7 @@
   function aplicar(modo, desde) {
     var charla = modo === 'charla';
     if (charla && !enCharla) { entrar(desde); } else if (!charla && enCharla) { salir(); }
-    btn.textContent = charla ? '📖 Modo lectura' : '🎤 Modo charla';
+    btn.textContent = charla ? tr('📖 Modo lectura', '📖 Reading mode') : tr('🎤 Modo charla', '🎤 Talk mode');
     btn.setAttribute('aria-pressed', String(charla));
     window.dispatchEvent(new Event('resize'));
     document.dispatchEvent(new Event('labo:modo'));

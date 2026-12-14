@@ -12,13 +12,13 @@ Labo.registrar('tortas', function (raiz, p) {
   });
   var modo = 'torta', numeros = false;
   L.opciones(controles, {
-    rotulo: 'Ver como', valor: modo,
-    items: [{ valor: 'torta', texto: 'Tortas' }, { valor: 'barras', texto: 'Barras' }],
+    rotulo: tr('Ver como', 'View as'), valor: modo,
+    items: [{ valor: 'torta', texto: tr('Tortas', 'Pies') }, { valor: 'barras', texto: tr('Barras', 'Bars') }],
     alCambiar: function (v) { modo = v; dibujar(); }
   });
   L.opciones(controles, {
-    rotulo: 'Porcentajes', valor: false,
-    items: [{ valor: false, texto: 'Sin escribir' }, { valor: true, texto: 'Escritos' }],
+    rotulo: tr('Porcentajes', 'Percentages'), valor: false,
+    items: [{ valor: false, texto: tr('Sin escribir', 'Hidden') }, { valor: true, texto: tr('Escritos', 'Shown') }],
     alCambiar: function (v) { numeros = v; dibujar(); }
   });
 
@@ -26,7 +26,7 @@ Labo.registrar('tortas', function (raiz, p) {
   function torta(valores, titulo, tam) {
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + tam + ' ' + (tam + 30));
-    svg.setAttribute('width', tam); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Torta ' + titulo);
+    svg.setAttribute('width', tam); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', tr('Torta ', 'Pie ') + titulo);
     var g = d3.select(svg).append('g').attr('transform', 'translate(' + tam / 2 + ',' + (tam / 2 + 26) + ')');
     var arcos = d3.pie().sort(null)(valores);
     var r = tam / 2 - 6, arco = d3.arc().innerRadius(0).outerRadius(r), etiqueta = d3.arc().innerRadius(r * 0.62).outerRadius(r * 0.62);
@@ -71,7 +71,7 @@ Labo.registrar('tortas', function (raiz, p) {
   }
   L.responsivo(lienzo, function (w) { ancho = w; dibujar(); });
   L.tabla(raiz, cats.map(function (c, i) { return { c: c, a: encuestas[0].valores[i], b: encuestas[1].valores[i] }; }), [
-    { titulo: p.columna || 'Categoría', valor: 'c' },
+    { titulo: p.columna || tr('Categoría', 'Category'), valor: 'c' },
     { titulo: encuestas[0].titulo, valor: function (d) { return d.a + '%'; }, num: true },
     { titulo: encuestas[1].titulo, valor: function (d) { return d.b + '%'; }, num: true }
   ]);

@@ -33,18 +33,23 @@ def estilo():
     matplotlib.style.use(AQUI / "labo.mplstyle")
 
 
+# Idioma de la página: "es" (index.qmd) o "en" (index-en.qmd, que lo cambia en su primera celda)
+LANG = "es"
+
+
 def coma(x, decimales=1):
-    """Número con coma decimal y punto de miles, como se escribe en Argentina."""
+    """Número con coma decimal y punto de miles, como se escribe en Argentina (en inglés, al revés)."""
     s = f"{x:,.{decimales}f}"
-    return s.replace(",", "§").replace(".", ",").replace("§", ".")
+    return s if LANG == "en" else s.replace(",", "§").replace(".", ",").replace("§", ".")
 
 
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
 def mes(fecha, anio=True):
     """'ago 26' / 'ago 2026' en castellano (strftime depende del locale y acá no hay es_AR)."""
-    m = MESES[fecha.month - 1]
+    m = (MONTHS if LANG == "en" else MESES)[fecha.month - 1]
     return f"{m} {fecha.year % 100:02d}" if anio == "corto" else (f"{m} {fecha.year}" if anio else m)
 
 
